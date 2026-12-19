@@ -1,0 +1,26 @@
+{
+  "name": "poe-filter-manager",
+  "version": "0.1.0",
+  "description": "Desktop manager for Path of Exile 1 and 2 loot filters",
+  "main": "src/main.js",
+  "author": "Danubio",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "io.github.danubio.poefiltermanager",
+    "productName": "PoE Filter Manager",
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": ["portable", "nsis"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "directories": { "output": "dist" }
+  }
+}

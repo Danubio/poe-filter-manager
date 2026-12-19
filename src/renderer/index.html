@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoE Filter Manager</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="bar">
+  <div class="games" role="tablist" aria-label="Game">
+    <button role="tab" id="g1" data-game="1">PoE 1</button>
+    <button role="tab" id="g2" data-game="2">PoE 2</button>
+  </div>
+  <div id="folder" class="folder"></div>
+  <button id="pick">Change folder</button>
+  <button id="openDir">Open folder</button>
+</header>
+
+<div id="app">
+  <aside id="lib">
+    <div class="libtop">
+      <input type="search" id="q" placeholder="Search filters" aria-label="Search filters">
+      <button id="new" class="pri">New</button>
+    </div>
+    <div id="files"></div>
+    <div class="libfoot"><button id="backups" class="link">Backups</button></div>
+  </aside>
+
+  <main id="main">
+    <div id="empty" class="emptystate"></div>
+    <div id="work" hidden>
+      <div class="head">
+        <div class="title"><h1 id="fname"></h1><span id="fmeta" class="mute"></span></div>
+        <div class="row">
+          <button id="dup">Duplicate</button><button id="ren">Rename</button><button id="del" class="danger">Delete</button>
+          <button id="undo" title="Ctrl+Z">Undo</button><button id="save" class="pri" title="Ctrl+S">Save</button>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="looks" class="on">Looks</button>
+        <button role="tab" data-tab="tiers">Tiers</button>
+        <button role="tab" data-tab="check">Item check</button>
+        <button role="tab" data-tab="rules">Rules</button>
+      </nav>
+      <div id="problems" class="problems" hidden></div>
+      <section id="t-looks" class="tab"><div class="tools"><input type="search" id="lq" placeholder="Search looks, items or tiers" aria-label="Search looks"><label><input type="checkbox" id="showHidden"> Show hidden rules</label></div><div id="looks"></div></section>
+      <section id="t-tiers" class="tab" hidden><div class="tools"><input type="search" id="tq" placeholder="Search tiers" aria-label="Search tiers"></div><div id="tiers"></div></section>
+      <section id="t-check" class="tab" hidden>
+        <p class="mute">Describe an item to see which rule catches it and how it will look on the ground. Leave a field empty if you don't know it; rules that need it won't match.</p>
+        <form id="item" class="itemform" autocomplete="off">
+          <label>Item class<input id="i-class" list="classes" placeholder="Stackable Currency"></label>
+          <label>Base type<input id="i-baseType" placeholder="Divine Orb"></label>
+          <label>Rarity<select id="i-rarity"><option value="">—</option><option>Normal</option><option>Magic</option><option>Rare</option><option>Unique</option></select></label>
+          <label>Item level<input id="i-itemLevel" type="number" min="1" max="100"></label>
+          <label>Area level<input id="i-areaLevel" type="number" min="1" max="100" value="80"></label>
+          <label>Quality<input id="i-quality" type="number" min="0" max="30"></label>
+          <label>Sockets<input id="i-sockets" type="number" min="0" max="6"></label>
+          <label>Stack size<input id="i-stackSize" type="number" min="1" value="1"></label>
+          <label id="tierLab">Waystone tier<input id="i-tier" type="number" min="1" max="17"></label>
+          <label>Gem level<input id="i-gemLevel" type="number" min="1" max="21"></label>
+          <label>Width<input id="i-width" type="number" min="1" max="2"></label>
+          <label>Height<input id="i-height" type="number" min="1" max="4"></label>
+          <label>Explicit mods<input id="i-mods" placeholder="of Haast, of Ephij"></label>
+          <div class="flags"><label><input type="checkbox" id="i-identified"> Identified</label><label><input type="checkbox" id="i-corrupted"> Corrupted</label><label><input type="checkbox" id="i-mirrored"> Mirrored</label></div>
+        </form>
+        <datalist id="classes"></datalist>
+        <div id="result"></div>
+      </section>
+      <section id="t-rules" class="tab" hidden><div class="tools"><input type="search" id="rq" placeholder="Search rule text" aria-label="Search rules"><span id="rcount" class="mute"></span></div><div id="rules"></div></section>
+    </div>
+  </main>
+
+  <aside id="edit" hidden></aside>
+</div>
+
+<div id="modal" hidden><form id="mform"><h2 id="mtitle"></h2><div id="mbody"></div><div class="row end"><button type="button" id="mcancel">Cancel</button><button class="pri" id="mok">OK</button></div></form></div>
+<div id="toast" role="status"></div>
+
+<script src="../lib/keywords.js"></script>
+<script src="../lib/filter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
