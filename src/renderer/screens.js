@@ -28,6 +28,7 @@ SCREENS.welcome = {
       <h1>See your loot the way you want it.</h1>
       <p class="mute" style="font-size:15px;max-width:460px">Every loot filter you have for Path of Exile 1 and 2, in one place. Change colours, sizes, sounds and beams by clicking, and see the result on the ground before you load the game.</p>
       ${card(1)}${card(2)}
+      <p class="small mute" style="max-width:460px"><span class="pill acc">Early build</span> Heads up: this app was vibe coded with an AI assistant and is still growing, so expect a few rough edges. Your last 20 versions of every filter stay in History, so you can always go back.</p>
       <div class="row"><button class="btn pri" data-act="welcomeDone" style="min-height:42px;padding:0 20px">Open my filters</button><span class="faint small">Nothing outside these two folders is touched. Every save keeps a backup.</span></div>
     </div><div class="r">${UI.scene(DEMO, { h: '100%', extra: '<div style="position:absolute;left:18px;bottom:14px" class="faint small">Example drops, drawn for this app</div>' }).replace('height:100%px', 'height:100%')}</div></div>`;
   }
