@@ -94,6 +94,7 @@
       const a = by.PlayEffect.args;
       s.effect = a[0] && a[0].v === 'None' ? 'off' : { color: a[0] && a[0].v, temp: !!(a[1] && a[1].v === 'Temp') };
     } else s.effect = null;
+    s.continue = !!by.Continue;
     return s;
   }
   function signature(block) {
@@ -102,7 +103,7 @@
   }
 
   // ---------- style write ----------
-  const ORDER = ['SetFontSize', 'SetTextColor', 'SetBorderColor', 'SetBackgroundColor', 'PlayAlertSound', 'PlayAlertSoundPositional',
+  const ORDER = ['Continue', 'SetFontSize', 'SetTextColor', 'SetBorderColor', 'SetBackgroundColor', 'PlayAlertSound', 'PlayAlertSoundPositional',
     'CustomAlertSound', 'CustomAlertSoundOptional', 'DisableDropSound', 'EnableDropSound', 'PlayEffect', 'MinimapIcon'];
   const c4 = c => c.slice(0, 3).map(v => clamp(v, 0, 255)).concat(c[3] == null ? [] : [clamp(c[3], 0, 255)]).join(' ');
   function clamp(v, a, b) { v = Math.round(Number(v)); return isNaN(v) ? a : Math.max(a, Math.min(b, v)); }
@@ -139,15 +140,19 @@
       const e = patch.effect;
       out.PlayEffect = e === 'off' ? 'PlayEffect None' : e ? 'PlayEffect ' + e.color + (e.temp ? ' Temp' : '') : null;
     }
+    if ('continue' in patch) out.Continue = patch.continue ? 'Continue' : null;
     return out;
   }
 
   // Applies a style patch to several blocks. Returns new text.
-  function applyStyle(model, blockIndexes, patch) {
-    const want = styleLines(patch);
+  function applyStyle(model, blockIndexes, patch) { return applyStyles(model, [{ blocks: blockIndexes, patch }]); }
+  // Applies many { blocks, patch } changes in one pass.
+  function applyStyles(model, list) {
     const lines = model.lines.slice();
     const inserts = []; // [afterLine, text]
     const deletes = new Set();
+    for (const { blocks: blockIndexes, patch } of list) {
+    const want = styleLines(patch);
     for (const bi of blockIndexes) {
       const b = model.blocks[bi];
       if ('visibility' in patch && patch.visibility && patch.visibility !== b.kind) {
@@ -171,6 +176,7 @@
         pending.sort((a, b2) => ORDER.indexOf(a.split(' ')[0]) - ORDER.indexOf(b2.split(' ')[0]));
         inserts.push([b.end - 1, pending.map(t => indent + t)]);
       }
+    }
     }
     const out = [];
     const insAt = new Map();
@@ -335,5 +341,128 @@
     return lines.join(model.eol);
   }
 
-  Object.assign(root, { parse, serialize, getStyle, applyStyle, styleLines, groups, match, validate, blockText, replaceBlock, signature, tokens, splitComment });
+
+  // ---------- conditions and whole rules ----------
+  const isAction = kw => /^(Set|Play|Minimap|Custom|Disable|Enable|Continue)/.test(kw);
+  function conditionsOf(block) {
+    return block.items.filter(it => !isAction(it.keyword)).map(it => ({ keyword: it.keyword, op: it.op || '', args: it.args.map(a => a.v), line: it.line }));
+  }
+  function condLine(c) {
+    const quoted = /^(Class|BaseType|Has\w*Mod|HasEnchantment|HasInfluence|ArchnemesisMod|EnchantmentPassiveNode|TransfiguredGem)$/.test(c.keyword);
+    const args = (c.args || []).map(a => String(a).replace(/"/g, '').trim()).filter(Boolean)
+      .map((a, k) => (quoted && !(k === 0 && /^\d+$/.test(a) && /^Has/.test(c.keyword))) || /\s/.test(a) ? '"' + a + '"' : a);
+    return c.keyword + (c.op ? ' ' + c.op : '') + (args.length ? ' ' + args.join(' ') : '');
+  }
+  // Replaces every condition line of a rule; actions and comments stay where they are.
+  function setConditions(model, bi, conds) {
+    const b = model.blocks[bi];
+    const old = new Set(b.items.filter(it => !isAction(it.keyword)).map(it => it.line));
+    const indent = (b.items[0] && model.lines[b.items[0].line].match(/^\s*/)[0]) || '\t';
+    const out = [];
+    model.lines.forEach((l, i) => {
+      if (old.has(i)) return;
+      out.push(l);
+      if (i === b.start) for (const c of conds) out.push(indent + condLine(c));
+    });
+    return out.join(model.eol);
+  }
+  function removeLine(model, line) { return model.lines.filter((_, i) => i !== line).join(model.eol); }
+  // A rule's text includes the blank lines after it, so moving keeps the spacing.
+  function spanOf(model, bi) {
+    const b = model.blocks[bi], next = model.blocks[bi + 1];
+    let end = b.end;
+    const stop = next ? next.start : model.lines.length;
+    while (end < stop && model.lines[end].trim() === '') end++;
+    return [b.start, end];
+  }
+  function moveBlock(model, bi, dir) {
+    const other = bi + dir;
+    if (other < 0 || other >= model.blocks.length) return serialize(model);
+    const [a, b] = dir < 0 ? [other, bi] : [bi, other];
+    const [as, ae] = spanOf(model, a), [bs, be] = spanOf(model, b);
+    const L = model.lines;
+    return L.slice(0, as).concat(L.slice(bs, be), L.slice(ae, bs), L.slice(as, ae), L.slice(be)).join(model.eol);
+  }
+  function duplicateBlock(model, bi) {
+    const [s, e] = spanOf(model, bi);
+    const chunk = model.lines.slice(s, e);
+    if (chunk[chunk.length - 1].trim() !== '') chunk.push('');
+    return model.lines.slice(0, e).concat(chunk, model.lines.slice(e)).join(model.eol);
+  }
+  function deleteBlock(model, bi) {
+    const [s, e] = spanOf(model, bi);
+    return model.lines.slice(0, s).concat(model.lines.slice(e)).join(model.eol);
+  }
+
+  // ---------- line diff (for history) ----------
+  function lineDiff(a, b, context) {
+    const A = a.split(/\r?\n/), B = b.split(/\r?\n/);
+    let p = 0; while (p < A.length && p < B.length && A[p] === B[p]) p++;
+    let s = 0; while (s < A.length - p && s < B.length - p && A[A.length - 1 - s] === B[B.length - 1 - s]) s++;
+    const a2 = A.slice(p, A.length - s), b2 = B.slice(p, B.length - s);
+    const rows = [];
+    if (a2.length * b2.length <= 4e6) {
+      const n = a2.length, m = b2.length;
+      const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a2[i] === b2[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && a2[i] === b2[j]) { rows.push({ t: ' ', s: a2[i], a: p + i, b: p + j }); i++; j++; }
+        else if (i < n && (j >= m || dp[i + 1][j] >= dp[i][j + 1])) { rows.push({ t: '-', s: a2[i], a: p + i }); i++; }
+        else { rows.push({ t: '+', s: b2[j], b: p + j }); j++; }
+      }
+    } else {
+      for (let i = 0; i < a2.length; i++) rows.push({ t: '-', s: a2[i], a: p + i });
+      for (let j = 0; j < b2.length; j++) rows.push({ t: '+', s: b2[j], b: p + j });
+    }
+    const ctx = context == null ? 2 : context;
+    const before = A.slice(Math.max(0, p - ctx), p).map((x, k) => ({ t: ' ', s: x, a: p - Math.min(ctx, p) + k }));
+    const after = A.slice(A.length - s, A.length - s + ctx).map((x, k) => ({ t: ' ', s: x, a: A.length - s + k }));
+    const all = before.concat(rows, after);
+    // collapse long unchanged runs inside the middle
+    const out = []; let run = [];
+    const flush = last => {
+      if (run.length > ctx * 2 + 1 && !last) { out.push(...run.slice(0, ctx), { t: '~', s: `${run.length - ctx * 2} unchanged lines` }, ...run.slice(-ctx)); }
+      else out.push(...run);
+      run = [];
+    };
+    for (const r of all) { if (r.t === ' ') run.push(r); else { flush(); out.push(r); } }
+    flush(true);
+    return { rows: out, added: rows.filter(r => r.t === '+').length, removed: rows.filter(r => r.t === '-').length, firstLine: p };
+  }
+
+  // ---------- item text copied from the game (Ctrl+C) ----------
+  function parseItemText(text) {
+    const parts = String(text).replace(/\r/g, '').split(/^-{4,}\s*$/m).map(x => x.trim().split('\n').map(l => l.trim()).filter(Boolean));
+    const head = parts[0] || [];
+    const item = { mods: [] };
+    let i = 0;
+    const cls = head[0] && head[0].match(/^Item Class:\s*(.+)$/i);
+    if (cls) { item.class = cls[1]; i++; }
+    const rar = head[i] && head[i].match(/^Rarity:\s*(.+)$/i);
+    if (rar) { const r = rar[1].trim(); item.rarity = /^(Normal|Magic|Rare|Unique)$/i.test(r) ? r[0].toUpperCase() + r.slice(1).toLowerCase() : 'Normal'; i++; }
+    const names = head.slice(i);
+    if (names.length) { item.name = names[0]; item.baseType = names[names.length - 1]; }
+    if (!cls && !rar) return null; // not text copied from the game
+    const all = parts.slice(1).flat();
+    const num = re => { for (const l of all) { const m = l.match(re); if (m) return Number(m[1]); } return undefined; };
+    item.itemLevel = num(/^Item Level:\s*(\d+)/i);
+    item.quality = num(/^Quality[^:]*:\s*\+?(\d+)/i);
+    item.stackSize = num(/^Stack Size:\s*([\d,.]+)/i);
+    if (typeof item.stackSize === 'number' && isNaN(item.stackSize)) item.stackSize = undefined;
+    const ss = all.find(l => /^Stack Size:/i.test(l)); if (ss) item.stackSize = Number(ss.replace(/^Stack Size:\s*/i, '').split('/')[0].replace(/[^\d]/g, ''));
+    item.gemLevel = /gem/i.test(item.class || '') ? num(/^Level:\s*(\d+)/i) : undefined;
+    item.waystoneTier = num(/^Waystone Tier:\s*(\d+)/i);
+    item.mapTier = num(/^Map Tier:\s*(\d+)/i);
+    item.areaLevel = num(/^Area Level:\s*(\d+)/i);
+    const sock = all.find(l => /^Sockets:/i.test(l));
+    if (sock) item.sockets = (sock.replace(/^Sockets:\s*/i, '').match(/[A-Z]/gi) || []).length;
+    item.corrupted = all.some(l => /^Corrupted$/i.test(l));
+    item.mirrored = all.some(l => /^Mirrored$/i.test(l));
+    item.identified = !all.some(l => /^Unidentified$/i.test(l));
+    for (const k of Object.keys(item)) if (item[k] === undefined) delete item[k];
+    return item;
+  }
+
+  Object.assign(root, { applyStyles, conditionsOf, condLine, setConditions, removeLine, moveBlock, duplicateBlock, deleteBlock, lineDiff, parseItemText, isAction, parse, serialize, getStyle, applyStyle, styleLines, groups, match, validate, blockText, replaceBlock, signature, tokens, splitComment });
 })(typeof module !== 'undefined' && module.exports ? module.exports : (window.FilterLib = {}));
