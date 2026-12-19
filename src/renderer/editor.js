@@ -259,8 +259,8 @@ function condRow(c, i, types) {
   if (!t) return `<div class="cond">${nm}<span class="pill bad">${K.knownAnywhere(c.keyword) ? `PoE ${G() === 2 ? 1 : 2} only` : 'Unknown'}</span><span class="mono small">${esc(c.op + ' ' + c.args.join(' '))}</span>${del}</div>`;
   const opSel = OPS[t] ? `<select class="input" data-on="condOp" data-i="${i}">${OPS[t].map(([v, n]) => `<option value="${v}"${(c.op || '') === v || (v === '' && c.op === '=') ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '<span></span>';
   let vals;
-  const chips = (arr, from) => arr.map((a, k) => `<span class="vchip">${esc(a)}<button title="Remove" data-act="condRm" data-i="${i}" data-k="${k + from}">×</button></span>`).join('');
-  const add = list => `<input class="input vadd" placeholder="+ add" data-enter="condAdd" data-i="${i}"${list ? ` list="${list}"` : ''}>`;
+  const ed = S.ui.pillEdit && S.ui.pillEdit.cond === pillKey(i) ? S.ui.pillEdit.k : -1;
+  const pills = (arr, from, list) => App.pills({ vals: arr, from, act: 'cond', attrs: ` data-i="${i}"`, edit: ed, list });
   if (t === 'num' || t === 'sockets') vals = `<input class="input" style="width:110px" value="${esc(c.args[0] || '')}" data-on="condNum" data-i="${i}" data-k="0">${c.keyword === 'AreaLevel' ? '<span class="faint small">area level of the zone</span>' : ''}`;
   else if (t === 'bool') vals = `<select class="input" data-on="condNum" data-i="${i}" data-k="0">${['True', 'False'].map(v => `<option${String(c.args[0]).toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
   else if (t === 'rarity') {
@@ -268,20 +268,36 @@ function condRow(c, i, types) {
     else vals = K.RARITIES.map(v => `<button class="chip${c.args.includes(v) ? ' on' : ''}" data-act="condRar" data-i="${i}" data-v="${v}">${v}</button>`).join('');
   } else if (t === 'count-str') {
     const hasN = /^\d+$/.test(c.args[0] || '');
-    vals = `<input class="input" style="width:60px" title="How many of them" value="${esc(hasN ? c.args[0] : '1')}" data-on="condCount" data-i="${i}">${chips(hasN ? c.args.slice(1) : c.args, hasN ? 1 : 0)}${add()}`;
-  } else vals = chips(c.args, 0) + add(c.keyword === 'Class' ? 'classlist' : '');
+    vals = `<input class="input" style="width:60px" title="How many of them" value="${esc(hasN ? c.args[0] : '1')}" data-on="condCount" data-i="${i}">${pills(hasN ? c.args.slice(1) : c.args, hasN ? 1 : 0)}`;
+  } else vals = pills(c.args, 0, c.keyword === 'Class' ? 'classlist' : '');
   return `<div class="cond">${nm}${opSel}<div class="vals">${vals}</div>${del}</div>`;
 }
+// Which pill is being edited: the rule and condition it belongs to, so it doesn't follow you to another rule.
+const pillKey = i => curRule().index + ':' + i;
+const splitNames = v => v.split(/\s*,\s*/).filter(Boolean);
 function editConds(fn) {
   const b = curRule(); const conds = F.conditionsOf(b).map(c => ({ keyword: c.keyword, op: c.op, args: c.args.slice() }));
-  if (fn(conds) === false) return;
+  if (fn(conds) === false) return false;
   setText(F.setConditions(S.model, b.index, conds), condNote(b));
 }
 Object.assign(ACT, {
   ruleStep: el => { const b = curRule(); S.ruleBi = Math.max(0, Math.min(S.model.blocks.length - 1, b.index + Number(el.dataset.d))); render(); },
   condDel: el => editConds(c => { c.splice(Number(el.dataset.i), 1); }),
   condRm: el => editConds(c => { c[Number(el.dataset.i)].args.splice(Number(el.dataset.k), 1); }),
-  condAdd: el => { const v = el.value.trim(); if (!v) return; editConds(c => { c[Number(el.dataset.i)].args.push(...v.split(/\s*,\s*/).filter(Boolean)); }); },
+  condAdd: el => {
+    const i = Number(el.dataset.i), v = el.value.trim(); if (!v) return;
+    editConds(c => { c[i].args.push(...splitNames(v)); });
+    App.pillFocus(`.vadd[data-enter="condAdd"][data-i="${i}"]`);
+  },
+  condEdit: el => { S.ui.pillEdit = { cond: pillKey(Number(el.dataset.i)), k: Number(el.dataset.k) }; render(); App.pillFocus(); },
+  condCancel: () => { S.ui.pillEdit = null; render(); },
+  condSet: el => {
+    const i = Number(el.dataset.i), k = Number(el.dataset.k), e = S.ui.pillEdit;
+    if (!e || e.cond !== pillKey(i) || e.k !== k) return;
+    S.ui.pillEdit = null;
+    const names = splitNames(el.value.trim());
+    if (editConds(c => { const a = c[i].args; if (names.length === 1 && a[k] === names[0]) return false; a.splice(k, 1, ...names); }) === false) render();
+  },
   condRar: el => editConds(c => { const x = c[Number(el.dataset.i)]; const k = x.args.indexOf(el.dataset.v); if (k >= 0) x.args.splice(k, 1); else x.args.push(el.dataset.v); x.args.sort((a, b) => K.RARITIES.indexOf(a) - K.RARITIES.indexOf(b)); if (!x.args.length) return false; }),
   condNew: async el => {
     const k = el.dataset.k, t = K.conditions(G())[k];
