@@ -29,8 +29,9 @@
   };
   const icon = (name, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ''}</svg>`;
 
-  function logo(size = 28) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 5h24l-9 11v9l-6 3V16z" fill="#202228" stroke="#f2b56b" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 7v6M13 10h6" stroke="#f6c584" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  function logo(size = 28) { // the app icon: a funnel letting one orb through
+    const u = ++uid;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lb${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22242b"/><stop offset="1" stop-color="#121317"/></linearGradient><radialGradient id="lo${u}" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fff4dc"/><stop offset=".45" stop-color="#f2b56b"/><stop offset="1" stop-color="#9a5a1c"/></radialGradient><radialGradient id="lg${u}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f2b56b" stop-opacity=".55"/><stop offset="1" stop-color="#f2b56b" stop-opacity="0"/></radialGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#lb${u})"/><ellipse cx="32" cy="50" rx="14" ry="6" fill="url(#lg${u})"/><path d="M13 13h38l-14 16v9l-10 5V29z" fill="#2b2d35" stroke="#f2b56b" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="50" r="6" fill="url(#lo${u})"/></svg>`;
   }
 
   // ---------- drawn item art ----------

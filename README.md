@@ -1,33 +1,95 @@
-# PoE Filter Manager
+<p align="center"><img src="build/icon.png" width="112" alt="PoE Filter Manager icon"></p>
 
-A desktop app for Path of Exile 1 and Path of Exile 2 loot filters. Pick your two game folders, keep as many filters as you like, and change how every drop looks and sounds, with a live preview of the ground.
+<h1 align="center">PoE Filter Manager</h1>
 
-## Screens
+<p align="center">A desktop app for Path of Exile 1 and Path of Exile 2 loot filters.<br>
+Keep several filters per game, change how every drop looks and sounds, and see the result before you load it in game.</p>
 
-- **Welcome**: finds `Documents\My Games\Path of Exile` and `...\Path of Exile 2` (OneDrive too) or lets you choose them.
-- **Library**: every filter per game, with thumbnails, rule counts, problems, and which one is active in game (read from the game's config file). Synced filters from pathofexile.com show read-only.
-- **New filter**: start from NeverSink's filter (downloaded fresh from GitHub at the strictness you pick), a file, a copy of one of yours, or a simple start, with an optional look.
-- **Looks**: the filter's looks grouped by section, with quick edits.
-- **Style studio**: every option the game has for one look: show/hide/minimal, continue, text size, the three colours with transparency, alert sounds 1–16 with volume and position, your own sound files, drop sound, minimap icon size/colour/shape, light beam. Shows the exact lines written and a contrast check.
-- **Which items**: the conditions of one rule as a form, limited to the conditions the filter's game understands.
-- **Tiers**: switch whole tiers on or off (NeverSink and FilterBlade `$type`/`$tier` tags).
-- **Item check**: paste an item copied in game (Ctrl+C) and see which rule decides it and how it will look.
-- **Sounds**: a mixer of every alert, a master volume, your sound files, and the drop clink.
-- **Themes**: put a built-in or saved theme on a filter, choosing which parts to take.
-- **Rules**: the file as text, with search, problems, move, duplicate, edit and delete.
-- **History**: every save keeps a copy with a note of what changed; compare and go back.
+<p align="center">Windows · Free and open source (MIT) · No account · No telemetry</p>
 
-The editor only loads the options of the filter's own game. Saving changes only the lines that changed, and keeps the last 20 versions of each filter in the app's data folder.
+---
 
-## Run and build
+![Library](docs/library.png)
+
+## What it does
+
+- **Finds your filter folders** (`Documents\My Games\Path of Exile` and `...\Path of Exile 2`, OneDrive included), or you choose them.
+- **Keeps many filters per game** and shows which one is active in game.
+- **Edits looks without touching syntax**: text size, colours, sounds, minimap icons and light beams, with a live preview of the drop.
+- **Starts new filters from NeverSink**, downloaded fresh at the strictness you pick.
+- **Item check**: paste an item copied in game (Ctrl+C) to see whether it shows and which rule decides it.
+- **Tips for your build** (optional): tell it what you play, or paste a Path of Building code. It then suggests what to quiet down, like plain armour you'll never wear. It only suggests. Nothing changes until you click a tip, and Undo removes it.
+- **History**: every save keeps a copy, so you can compare and go back.
+
+| Style studio | Tips in Tiers | Item check |
+|---|---|---|
+| ![Style studio](docs/style-studio.png) | ![Tiers with tips](docs/tiers-tips.png) | ![Item check](docs/item-check.png) |
+
+## Install
+
+1. Download `PoE-Filter-Manager-<version>-portable.exe`. It's portable, so there's no installer and nothing to uninstall.
+2. Optionally, check the download against the SHA-256 published with it (`SHA256SUMS.txt`):
+   ```powershell
+   Get-FileHash .\PoE-Filter-Manager-0.3.0-portable.exe -Algorithm SHA256
+   ```
+3. Run it. The exe isn't code-signed yet, because a certificate costs money every year. Windows SmartScreen therefore asks once: choose **More info**, then **Run anyway**. If you'd rather not trust a prebuilt exe, [build it yourself](#build-from-source). It takes about two minutes.
+
+After saving a filter, press the reload button next to **Item Filter** in the game's options.
+
+## What it touches on your computer
+
+All of this can be checked in [`src/main.js`](src/main.js), the only part of the app with disk or network access.
+
+| Reads | Writes |
+|---|---|
+| `.filter` files in your two filter folders | Those `.filter` files, only when you press Save, Create, Rename or Delete. Delete moves the file to the Recycle Bin. |
+| The game's `*config.ini` in those folders, only to show which filter is active | Nothing. Game settings are never changed. |
+| Sound files and filter files you pick in a file dialog | A sound you pick is copied into the filter folder, because the game only plays sounds from there. |
+| | Its own settings, saved themes and the last 20 versions of each filter, in `%APPDATA%\poe-filter-manager` |
+
+Any path the window asks for is checked by the main process. A path outside your configured filter folders is refused.
+
+## When it goes online
+
+Only when you ask it to. Nothing is sent about you or your filters.
+
+| When | Where | What |
+|---|---|---|
+| You make a filter "from NeverSink" | `raw.githubusercontent.com` (NeverSink's public repositories) | Downloads the filter text |
+| You paste a build *link* | `pobb.in`, `poe.ninja` or `pastebin.com` only | Downloads the build code. Pasting the code itself needs no network. |
+
+There are no analytics, update checks, crash reports or ads, and there's no sign-in.
+
+## How it's built
+
+- [Electron](https://www.electronjs.org/) 45. The window runs **sandboxed**, with `contextIsolation` on and `nodeIntegration` off. A strict Content-Security-Policy allows only the app's own scripts. The window can't navigate away, and links open in your browser.
+- The window talks to the disk only through the small list of named actions in [`src/preload.js`](src/preload.js).
+- Filters are parsed and written as text ([`src/lib/filter.js`](src/lib/filter.js)). Saving rewrites only the lines that changed. Your comments, order and formatting stay as they were.
+- Build tips are in [`src/lib/advisor.js`](src/lib/advisor.js). Every rule they add carries the tag `!personal:<tip>:<action>`, so it's easy to see in the file and can be removed exactly.
+- A pasted Path of Building code is decoded as data (base64, then zlib, then XML). It is never run.
+
+## Build from source
+
+Requires Node.js 22 or newer.
 
 ```
 npm install
 npm start          # run the app
-npm test           # unit tests (NEVERSINK_DIR=folder with p1.filter and p2.filter adds real-filter checks)
+npm test           # unit tests
 npm run dist       # Windows installer and portable exe in dist/
 ```
 
-The exe is not code-signed, so Windows SmartScreen asks once: choose "More info", then "Run anyway".
+`NEVERSINK_DIR=<folder with p1.filter and p2.filter> npm test` adds checks against NeverSink's real filters. For every build tip, they check that it applies without errors and that removing it restores the original file byte for byte.
 
-Fonts: Inter, Manrope, JetBrains Mono and Spectral, bundled under the SIL Open Font License (see `src/renderer/fonts`).
+## Limits
+
+- Filters can only see an item's base type. So a "unique" tip covers every unique on that base, not one specific item.
+- Filters synced from pathofexile.com open read-only. Duplicate one to edit it.
+- Tested with NeverSink's PoE 1 and PoE 2 filters. Other filters work, but Tiers needs the `$type`/`$tier` tags that NeverSink and FilterBlade write.
+
+## Credits and licence
+
+- MIT licence, see [LICENSE](LICENSE).
+- NeverSink filters belong to [NeverSink](https://github.com/NeverSinkDev). This app only downloads them from NeverSink's public repositories.
+- Fonts: Inter, Manrope, JetBrains Mono and Spectral, under the SIL Open Font License (`src/renderer/fonts`).
+- This is a fan-made tool, not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.
