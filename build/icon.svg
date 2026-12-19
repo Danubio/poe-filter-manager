@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22242b"/><stop offset="1" stop-color="#121317"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c584" stop-opacity="0"/><stop offset="1" stop-color="#f6c584" stop-opacity=".9"/></linearGradient>
+<radialGradient id="orb" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fff4dc"/><stop offset=".45" stop-color="#f2b56b"/><stop offset="1" stop-color="#9a5a1c"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f2b56b" stop-opacity=".55"/><stop offset="1" stop-color="#f2b56b" stop-opacity="0"/></radialGradient></defs>
+<rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/><rect x="2.5" y="2.5" width="59" height="59" rx="13.5" fill="none" stroke="#ffffff" stroke-opacity=".08"/><ellipse cx="32" cy="50" rx="14" ry="6" fill="url(#glow)"/>
+<path d="M13 13h38l-14 16v9l-10 5V29z" fill="#2b2d35" stroke="#f2b56b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="32" cy="50" r="6" fill="url(#orb)"/></svg>
