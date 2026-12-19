@@ -313,14 +313,31 @@ function tierSections() {
   const rank = k => { const i = FIRST.indexOf(k); return i < 0 ? 99 : i; };
   return [...by].map(([k, list]) => ({ key: k, name: list[0].section, list })).sort((a, b) => rank(a.key) - rank(b.key));
 }
+// Which Tiers section a tip shows in: the one holding the rule it sits in front of,
+// else the nearest tier below it, else the first section.
+function tipSections(secs, list) {
+  const at = new Map();
+  for (const t of list) {
+    let sec = null;
+    if (t.near != null) {
+      sec = secs.find(s => s.list.some(g => g.blocks.includes(t.near)));
+      if (!sec) { let best = Infinity; for (const s of secs) for (const g of s.list) { const d = g.blocks[0] - t.near; if (d >= 0 && d < best) { best = d; sec = s; } } }
+    }
+    sec = sec || secs[0];
+    if (sec) at.set(t.id, sec.key);
+  }
+  return at;
+}
 const SECTION_ICON = { currency: 'orb', uniques: 'ring', gems: 'gem', waystones: 'waystone', maps: 'waystone', jewels: 'jewel', flasks: 'flask', gold: 'gold', fragments: 'fragment', divination: 'card', relics: 'fragment', rare: 'armour', exotic: 'gloves' };
 SCREENS.tiers = {
   title: () => 'Tiers',
   sub: () => 'Turn whole groups of items on or off.',
   render() {
     const secs = tierSections();
-    if (!secs.length) return `<div class="card pad" style="max-width:640px"><h2>No tiers in this filter</h2><p class="mute" style="margin-top:8px">This filter has no tier tags ($type and $tier, as NeverSink and FilterBlade write them). Use Looks to show or hide groups instead.</p><button class="btn" style="margin-top:12px" data-act="go" data-view="looks">Open Looks</button></div>`;
-    const cur2 = secs.find(s => s.key === S.ui.tierSec) || secs.find(s => s.key === 'currency') || secs[0];
+    if (!secs.length) return `<div class="card pad" style="max-width:640px"><h2>No tiers in this filter</h2><p class="mute" style="margin-top:8px">This filter has no tier tags ($type and $tier, as NeverSink and FilterBlade write them). Use Looks to show or hide groups instead.</p><button class="btn" style="margin-top:12px" data-act="go" data-view="looks">Open Looks</button></div>${tierTipsOnly()}`;
+    const P = window.Personal, tl = P ? P.tips() : [], on = P && P.tipsOn(), where = tipSections(secs, tl);
+    const openIn = k => on ? tl.filter(t => t.open && where.get(t.id) === k).length : 0;
+    const cur2 = secs.find(s => s.key === S.ui.tierSec) || (on && secs.find(s => openIn(s.key))) || secs.find(s => s.key === 'currency') || secs[0];
     S.ui.tierSec = cur2.key;
     const h = App.headInfo(S.text.slice(0, 4096));
     const shown = cur2.list.filter(g => S.model.blocks[g.blocks[0]].kind !== 'Hide').length;
@@ -331,12 +348,17 @@ SCREENS.tiers = {
         ${UI.art(s.kind, 30)}<div class="txt"><b title="${esc(ex)}">${esc(ex)}</b><span>${esc(g.label)} · ${plural(g.blocks.length, 'rule')} · ${on ? 'shown' : 'hidden'}</span></div>
         <div class="prev">${UI.label(Object.assign({}, g.style, { visibility: 'Show' }), s.text, 0.42)}</div><button class="btn sm ghost" data-act="tierLook" data-b="${g.blocks[0]}">Change look</button></div>`;
     }).join('');
-    return `<div class="tiers"><div class="card typelist">${secs.map(s => `<button class="${s === cur2 ? 'on' : ''}" data-act="tierSec" data-k="${esc(s.key)}">${UI.art(SECTION_ICON[s.key] || UI.kindFor(s.name, ''), 20)}<span>${esc(s.name)}</span><span>${s.list.length}</span></button>`).join('')}</div>
+    return `<div class="tiers"><div class="card typelist">${secs.map(s => `<button class="${s === cur2 ? 'on' : ''}" data-act="tierSec" data-k="${esc(s.key)}">${UI.art(SECTION_ICON[s.key] || UI.kindFor(s.name, ''), 20)}<span>${esc(s.name)}${openIn(s.key) ? `<span class="tipcount">${plural(openIn(s.key), 'tip')}</span>` : ''}</span><span>${s.list.length}</span></button>`).join('')}</div>
       <div><div class="card pad row" style="margin-bottom:14px"><div class="grow"><h2>${h.strict ? 'Strictness: ' + esc(App.strictName(h.type) || h.strict) : 'Your own tiers'}</h2><p class="mute small" style="margin-top:4px">${h.who === 'NeverSink' ? 'Strictness was chosen when this filter was made. For another one, make a new filter from NeverSink. Switches here hide or show single tiers on top of it.' : 'Switch a tier off to hide it, whatever else the filter says.'}</p></div>
         <button class="btn sm" data-act="tierAll" data-v="Show">Show all</button><button class="btn sm" data-act="tierAll" data-v="Hide">Hide all</button></div>
-        <div class="row" style="margin-bottom:10px"><h2>${esc(cur2.name)}</h2><span class="faint small">${plural(cur2.list.length, 'tier')} · ${shown} shown · switch one off to hide it</span></div>${rows}</div></div>`;
+        <div class="row" style="margin-bottom:10px"><h2>${esc(cur2.name)}</h2><span class="faint small">${plural(cur2.list.length, 'tier')} · ${shown} shown · switch one off to hide it</span></div>${P ? P.bar(tl) : ''}${on ? tl.filter(t => (t.open || t.applied) && where.get(t.id) === cur2.key).map(t => P.card(t)).join('') : ''}${rows}</div></div>`;
   }
 };
+function tierTipsOnly() {
+  const P = window.Personal; if (!P) return '';
+  const tl = P.tips();
+  return `<div style="max-width:760px;margin-top:16px">${P.bar(tl)}${P.tipsOn() ? tl.filter(t => t.open || t.applied).map(t => P.card(t)).join('') : ''}</div>`;
+}
 const tierOf = bi => { for (const s of tierSections()) for (const g of s.list) if (g.blocks.includes(bi)) return g; return null; };
 Object.assign(ACT, {
   tierSec: el => { S.ui.tierSec = el.dataset.k; render(); },
@@ -349,13 +371,14 @@ Object.assign(ACT, {
 const EXAMPLES = {
   2: [['Divine Orb', { class: 'Stackable Currency', baseType: 'Divine Orb', rarity: 'Normal', stackSize: 1 }], ['Orb of Transmutation', { class: 'Stackable Currency', baseType: 'Orb of Transmutation', rarity: 'Normal', stackSize: 1 }],
     ['Waystone T16', { class: 'Waystones', baseType: 'Waystone (Tier 16)', rarity: 'Normal', waystoneTier: 16, itemLevel: 80 }], ['Magic gloves', { class: 'Gloves', baseType: 'Vaal Mitts', rarity: 'Magic', itemLevel: 78 }],
-    ['Rare boots', { class: 'Boots', baseType: 'Sandsworn Sandals', rarity: 'Rare', itemLevel: 82 }], ['Uncut gem', { class: 'Uncut Skill Gems', baseType: 'Uncut Skill Gem', rarity: 'Normal', itemLevel: 19 }]],
+    ['Rare boots', { class: 'Boots', baseType: 'Sandsworn Sandals', rarity: 'Rare', itemLevel: 82, baseEvasion: 120 }], ['Uncut gem', { class: 'Uncut Skill Gems', baseType: 'Uncut Skill Gem', rarity: 'Normal', itemLevel: 19 }]],
   1: [['Divine Orb', { class: 'Stackable Currency', baseType: 'Divine Orb', rarity: 'Normal', stackSize: 1 }], ['Scroll of Wisdom', { class: 'Stackable Currency', baseType: 'Scroll of Wisdom', rarity: 'Normal', stackSize: 1 }],
-    ['Map T16', { class: 'Maps', baseType: 'Crimson Temple Map', rarity: 'Rare', mapTier: 16, itemLevel: 83 }], ['Rare chest', { class: 'Body Armours', baseType: 'Vaal Regalia', rarity: 'Rare', itemLevel: 86 }],
+    ['Map T16', { class: 'Maps', baseType: 'Crimson Temple Map', rarity: 'Rare', mapTier: 16, itemLevel: 83 }], ['Rare chest', { class: 'Body Armours', baseType: 'Vaal Regalia', rarity: 'Rare', itemLevel: 86, baseEnergyShield: 175 }],
     ['Tabula Rasa', { class: 'Body Armours', baseType: 'Simple Robe', rarity: 'Unique', itemLevel: 70 }], ['Gem', { class: 'Skill Gems', baseType: 'Fireball', rarity: 'Normal', gemLevel: 20, quality: 20 }]]
 };
 const FIELDS = [['class', 'Class', 'text'], ['baseType', 'Base type', 'text'], ['rarity', 'Rarity', 'rarity'], ['itemLevel', 'Item level', 'num'], ['areaLevel', 'Area level', 'num'],
-  ['stackSize', 'Stack size', 'num'], ['quality', 'Quality', 'num'], ['sockets', 'Sockets', 'num'], ['tier', 'Waystone / map tier', 'num'], ['gemLevel', 'Gem level', 'num'],
+  ['baseArmour', 'Armour', 'num'], ['baseEvasion', 'Evasion', 'num'], ['baseEnergyShield', 'Energy shield', 'num'],
+  ['stackSize', 'Stack size', 'num'], ['quality', 'Quality', 'num'], ['sockets', 'Sockets', 'num'], ['tier', 'Waystone / map tier', 'num'], ['unidentifiedItemTier', 'Unidentified tier (PoE 2)', 'num'], ['gemLevel', 'Gem level', 'num'],
   ['corrupted', 'Corrupted', 'bool'], ['identified', 'Identified', 'bool'], ['mirrored', 'Mirrored', 'bool']];
 function item() {
   if (!S.ui.item) S.ui.item = Object.assign({ areaLevel: 65 }, EXAMPLES[G()][0][1]);
@@ -376,6 +399,12 @@ SCREENS.check = {
       : `<div class="verdict${r.visible ? '' : ' hidden'}"><h2>${r.visible ? 'Shown' : 'Hidden'}, decided by rule ${last.block + 1}</h2>
         <p class="mute small" style="margin:4px 0 10px">${esc(lookName(App.lookOf([last.block])))}. ${soundText(st) !== 'None' ? esc(soundText(st)) + '. ' : ''}${st.icon && st.icon !== 'off' ? esc(iconText(st.icon)) + ' on the minimap. ' : ''}${r.visible ? '' : 'Holding Alt in game still shows it.'}</p>
         <div class="row"><button class="btn pri sm" data-act="chkLook" data-b="${last.block}">${icon('studio', 14)}Change this look</button><button class="btn sm" data-act="chkVis" data-b="${last.block}">${r.visible ? 'Hide' : 'Show'} items like this</button><button class="btn sm" data-act="chkWhy" data-b="${last.block}">Why this rule?</button></div></div>`;
+    const P = window.Personal;
+    let tipHtml = '';
+    if (P && P.tipsOn()) {
+      const t = Advisor.tipForItem(P.tips(), it, G());
+      if (t && (t.open || t.applied)) tipHtml = P.card(t, { here: 'items like this one' });
+    }
     const trail = r.trail.map((t, k) => { const b = S.model.blocks[t.block]; const decides = k === r.trail.length - 1; return `<div><span class="mono small faint">#${t.block + 1}</span><span>${esc(summaryOf(b) || 'Any item')}${t.continues ? ' <span class="faint">(keeps checking)</span>' : ''}</span><span class="small" style="color:${decides ? 'var(--green)' : 'var(--faint)'}">${decides ? 'decides: ' + b.kind.toLowerCase() : 'adds to the look'}</span></div>`; }).join('');
     const field = ([k, n, t]) => {
       const v = k === 'tier' ? (it.waystoneTier || '') : it[k];
@@ -386,8 +415,8 @@ SCREENS.check = {
     return `<div class="icheck"><div class="stack">
       <div class="paste">${icon('clip', 22)}<h2 style="margin-top:6px">Paste an item here</h2><p class="mute small">In game, hover an item and press Ctrl+C, then Ctrl+V here.</p><textarea class="input" id="pasteBox" data-live="paste" placeholder="Item Class: …"></textarea></div>
       <div><p class="lbl" style="margin-bottom:6px">Or try one of these</p><div class="row wrap">${EXAMPLES[G()].map(([n], i) => `<button class="chip" data-act="chkEx" data-i="${i}">${esc(n)}</button>`).join('')}</div></div>
-      <div class="card pad kv">${FIELDS.map(field).join('')}</div><p class="faint small">Leave a field empty if you don't know it. Rules that need it won't match.</p></div>
-      <div class="stack">${scene}${verdict}${r.trail.length ? `<h2>How the filter got there, top to bottom</h2><div class="trail">${trail}</div>` : ''}</div></div>`;
+      <div class="card pad kv">${FIELDS.filter(f => G() === 2 || f[0] !== 'unidentifiedItemTier').map(field).join('')}</div><p class="faint small">Leave a field empty if you don't know it. Rules that need it won't match.</p></div>
+      <div class="stack">${scene}${verdict}${tipHtml}${r.trail.length ? `<h2>How the filter got there, top to bottom</h2><div class="trail">${trail}</div>` : ''}</div></div>`;
   }
 };
 Object.assign(ACT, {

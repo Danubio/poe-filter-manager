@@ -23,7 +23,7 @@
     play: '<path d="M8 5v14l11-7z"/>', copy: '<path d="M8 8h11v12H8zM5 16V4h11"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
     eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', warn: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
-    clip: '<path d="M9 5h6v3H9zM7 6H5v15h14V6h-2"/>', restore: '<path d="M4 12a8 8 0 1 0 3-6.3M4 4v4h4"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    clip: '<path d="M9 5h6v3H9zM7 6H5v15h14V6h-2"/>', restore: '<path d="M4 12a8 8 0 1 0 3-6.3M4 4v4h4"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', rename: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
     back: '<path d="M15 6l-6 6 6 6"/>', ok: '<path d="m5 12 5 5 9-10"/>'
   };

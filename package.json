@@ -1,6 +1,6 @@
 {
   "name": "poe-filter-manager",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop manager for Path of Exile 1 and 2 loot filters",
   "main": "src/main.js",
   "author": "Danubio",

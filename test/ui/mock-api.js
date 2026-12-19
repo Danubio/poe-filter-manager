@@ -3,7 +3,7 @@
 (() => {
   const files = window.__MOCK_FILES__ || {};
   const folders = { 1: 'C:\\Users\\you\\Documents\\My Games\\Path of Exile', 2: 'C:\\Users\\you\\Documents\\My Games\\Path of Exile 2' };
-  const meta = {}, hist = {}, settings = Object.assign({ welcomed: false, game: 2 }, window.__MOCK_SETTINGS__ || {});
+  const meta = {}, hist = {}, settings = Object.assign({ welcomed: false, game: 2, profiles: {}, tipsOff: {}, notNow: {} }, window.__MOCK_SETTINGS__ || {});
   let themes = [];
   const now = Date.now();
   const list = g => Object.keys(files).filter(p => p.startsWith(folders[g] + '\\') && !/\.(mp3|wav|ogg)$/.test(p)).map((p, i) => {
@@ -31,6 +31,7 @@
     importFile: async () => ({ name: 'Imported', text: 'Show\n\tRarity Unique\n\tSetFontSize 40\n' }),
     pickSound: async () => 'divine.mp3', readSound: async () => null,
     themes: async () => themes, saveThemes: async l => { themes = l; return true; },
+    pob: async input => { if (!window.__MOCK_POB__) throw new Error('No build in the mock.'); return window.__MOCK_POB__; },
     onFolderChanged: () => {}
   };
 })();

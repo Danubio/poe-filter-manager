@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   pickSound: game => call('pick-sound', game),
   readSound: (game, name) => call('read-sound', game, name),
   themes: () => call('themes'),
+  pob: input => call('pob', input),
   saveThemes: list => call('save-themes', list),
   onFolderChanged: fn => ipcRenderer.on('folder-changed', (_e, g) => fn(g))
 });

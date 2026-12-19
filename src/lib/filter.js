@@ -454,12 +454,23 @@
     item.gemLevel = /gem/i.test(item.class || '') ? num(/^Level:\s*(\d+)/i) : undefined;
     item.waystoneTier = num(/^Waystone Tier:\s*(\d+)/i);
     item.mapTier = num(/^Map Tier:\s*(\d+)/i);
+    // defence lines tell us which kinds of armour it is (the filter only needs > 0)
+    const def = re => { const l = all.find(x => re.test(x)); return l ? Number((l.match(/:\s*(\d+)/) || [])[1]) || 0 : undefined; };
+    item.baseArmour = def(/^Armour:/i);
+    item.baseEvasion = def(/^Evasion( Rating)?:/i);
+    item.baseEnergyShield = def(/^Energy Shield:/i);
+    if (item.baseArmour !== undefined || item.baseEvasion !== undefined || item.baseEnergyShield !== undefined) {
+      for (const k of ['baseArmour', 'baseEvasion', 'baseEnergyShield']) if (item[k] === undefined) item[k] = 0;
+    }
     item.areaLevel = num(/^Area Level:\s*(\d+)/i);
     const sock = all.find(l => /^Sockets:/i.test(l));
     if (sock) item.sockets = (sock.replace(/^Sockets:\s*/i, '').match(/[A-Z]/gi) || []).length;
     item.corrupted = all.some(l => /^Corrupted$/i.test(l));
     item.mirrored = all.some(l => /^Mirrored$/i.test(l));
     item.identified = !all.some(l => /^Unidentified$/i.test(l));
+    // game text leaves these out when they are zero
+    if (item.quality === undefined) item.quality = 0;
+    if (item.sockets === undefined) item.sockets = 0;
     for (const k of Object.keys(item)) if (item[k] === undefined) delete item[k];
     return item;
   }

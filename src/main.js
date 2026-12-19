@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
+const zlib = require('zlib');
 const fs = require('fs');
 const os = require('os');
 
@@ -149,6 +150,27 @@ function watch(win) {
   }
 }
 
+// Path of Building: a link (pobb.in, pastebin, poe.ninja) or the code itself -> the build's XML.
+const POB_HOSTS = ['pobb.in', 'pastebin.com', 'poe.ninja'];
+async function readPoB(input) {
+  let code = String(input || '').trim();
+  if (/^https:\/\//.test(code)) {
+    const u = new URL(code);
+    if (!POB_HOSTS.includes(u.hostname.replace(/^www\./, ''))) throw new Error('Only pobb.in, poe.ninja and pastebin links can be read.');
+    let r;
+    try { r = await fetch(u.href, { redirect: 'follow', signal: AbortSignal.timeout(15000) }); } catch { throw new Error(`Couldn't reach ${u.hostname}. Check your connection, or paste the code itself.`); }
+    if (!POB_HOSTS.includes(new URL(r.url).hostname.replace(/^www\./, ''))) throw new Error('That link went somewhere else.');
+    if (!r.ok) throw new Error(`Couldn't download the build (${r.status}).`);
+    code = (await r.text()).trim();
+    if (code.length > 2e6) throw new Error('That build is too big.');
+  }
+  const b64 = code.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  let xml;
+  try { xml = zlib.inflateSync(Buffer.from(b64, 'base64'), { maxOutputLength: 20e6 }).toString('utf8'); } catch { throw new Error('That doesn\'t look like a Path of Building code.'); }
+  if (!/<PathOfBuilding/i.test(xml)) throw new Error('That isn\'t a Path of Building export.');
+  return xml;
+}
+
 async function download(url) {
   const r = await fetch(url, { redirect: 'follow' });
   if (!r.ok) throw new Error(`Download failed (${r.status}).`);
@@ -173,8 +195,15 @@ function createWindow() {
     try { return { ok: true, value: await fn(...a) }; } catch (err) { return { ok: false, error: err.message }; }
   });
   h('folders', () => folders());
-  h('settings', () => { const c = readConfig(); return { welcomed: !!c.welcomed, game: c.game || 2 }; });
-  h('set-settings', s => { const c = readConfig(); if ('welcomed' in s) c.welcomed = !!s.welcomed; if (s.game === 1 || s.game === 2) c.game = s.game; writeConfig(c); return true; });
+  h('settings', () => { const c = readConfig(); return { welcomed: !!c.welcomed, game: c.game || 2, profiles: c.profiles || {}, tipsOff: c.tipsOff || {}, notNow: c.notNow || {} }; });
+  h('set-settings', s => {
+    const c = readConfig();
+    if ('welcomed' in s) c.welcomed = !!s.welcomed;
+    if (s.game === 1 || s.game === 2) c.game = s.game;
+    for (const k of ['profiles', 'tipsOff', 'notNow']) if (s[k] && typeof s[k] === 'object') c[k] = JSON.parse(JSON.stringify(s[k]));
+    writeConfig(c); return true;
+  });
+  h('pob', input => readPoB(input));
   h('pick-folder', async game => {
     const r = await dialog.showOpenDialog(win, { title: `Choose your Path of Exile ${game === 2 ? '2 ' : ''}folder`, defaultPath: folders()[game] || app.getPath('documents'), properties: ['openDirectory'] });
     if (r.canceled || !r.filePaths[0]) return folders();

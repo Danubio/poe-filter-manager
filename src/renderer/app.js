@@ -6,7 +6,7 @@ const F = FilterLib, K = Keywords, api = window.api, { esc, icon } = UI;
 const $ = id => document.getElementById(id);
 
 const S = window.S = {
-  settings: { welcomed: false, game: 2 }, folders: {}, game: 2, lists: { 1: null, 2: null },
+  settings: { welcomed: false, game: 2, profiles: {}, tipsOff: {}, notNow: {} }, folders: {}, game: 2, lists: { 1: null, 2: null },
   libSel: null, cache: new Map(),
   file: null, text: '', saved: '', model: null, groups: [], undo: [], notes: [], savedAt: 0,
   view: 'library', selBlocks: null, ruleBi: null, ui: {}
@@ -185,6 +185,7 @@ function rail() {
   return `<aside class="rail">
     <div class="brand">${UI.logo(28)}<span>Filter<br>Manager</span></div>
     <div class="gamebadge"><span class="gi">${g === 2 ? 'II' : 'I'}</span><div><b>Path of Exile ${g === 2 ? '2' : '1'}</b><div class="faint small">Only PoE ${g} options</div></div></div>
+    ${window.Personal ? Personal.chip(g) : ''}
     ${f ? `<div class="editing"><span class="faint small">Editing</span><b title="${esc(f.name)}">${esc(f.name)}</b>${f.online ? '<span class="pill teal">Synced · read-only</span>' : active ? '<span class="small" style="color:var(--green)"><span class="dot"></span> Active in game</span>' : '<span class="faint small">Not the one in game</span>'}</div>` : ''}
     <nav class="nav">${NAV.map(([id, name, ic]) => `<button data-act="go" data-view="${id}" class="${S.view === id || (id === 'library' && S.view === 'new') ? 'on' : ''}"${id !== 'library' && !f ? ' disabled title="Open a filter first"' : ''}>${icon(ic, 17)}${name}</button>`).join('')}</nav>
     <div class="railfoot">${f ? (dirty ? `<b>Not saved</b> · ${plural(S.undo.length, 'change')}<br>Ctrl+S saves. A backup is kept.` : `Saved ${ago(S.savedAt)} · backup kept`) + '<br>' : ''}After saving, press reload next to Item Filter in game.</div>
@@ -210,6 +211,7 @@ function render() {
       ${S.file && S.file.online && !sc.noSave ? '<div style="padding:12px 24px 0"><div class="banner info" style="margin:0">' + icon('eye', 16) + 'This filter is synced from pathofexile.com and is read-only here. <button class="btn sm" data-act="duplicate">Duplicate it to edit</button></div></div>' : ''}
       <div id="view" data-scroll="view" class="${sc.fixed ? 'fixed' : ''}">${body}</div></div></div>`;
   }
+  if (!sc.bare && window.Personal && S.ui.panel) root.insertAdjacentHTML('beforeend', Personal.panel());
   root.querySelectorAll('[data-scroll]').forEach(el => { if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (focusId && $(focusId)) { const el = $(focusId); el.focus(); if (selStart != null && el.setSelectionRange) try { el.setSelectionRange(selStart, selStart); } catch { /* not text */ } }
   if (sc.after) sc.after();
