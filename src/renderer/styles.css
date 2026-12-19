@@ -162,8 +162,17 @@ select.input{padding-right:6px}
 .examples button{all:unset;cursor:pointer;color:var(--acc);text-decoration:underline;text-underline-offset:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- studio ---------- */
-.studio{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;height:100%;padding:16px 24px}
-.studio>.col{overflow:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:30px}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;height:100%;padding:16px 24px}
+.sctl{overflow:auto;padding-bottom:30px}
+.ctlcols{border:0;padding:0;margin:0;columns:2 380px;column-gap:14px}
+.ctlcols>.card{break-inside:avoid;margin-bottom:14px}
+.spv{overflow:auto;padding-bottom:30px}
+.spcard{padding:12px;display:flex;flex-direction:column;gap:10px}
+.sphd{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px}
+.spcard .tag{transform:scale(.85);transform-origin:top left}
+.spl{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--ink2);font-size:12.5px;text-align:left}
+.spl:hover{border-color:var(--line2)}
+.spcode .code{font-size:11.5px;max-height:320px;overflow:auto}
 .sec{padding:14px 16px}
 .sec .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 .sec .kw{font-family:var(--mono);font-size:11px;color:var(--faint)}
@@ -213,7 +222,15 @@ select.input{padding-right:6px}
 .trow .prev{display:flex;justify-content:center;overflow:hidden}
 
 /* ---------- item check ---------- */
-.icheck{display:grid;grid-template-columns:420px 1fr;gap:18px}
+.icheck{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.icmain{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ichd{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.icpaste{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.icpaste .paste{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;text-align:left;padding:12px}
+.icpaste .paste b{display:block}
+.icpaste .paste textarea{height:64px;margin-top:0}
+.kv3{grid-template-columns:repeat(3,96px minmax(0,1fr));gap:10px 14px}
+.icheck .spv{position:sticky;top:0}
 .paste{border:1px dashed var(--line2);border-radius:var(--r);padding:16px;text-align:center;background:var(--panel)}
 .paste textarea{width:100%;height:90px;margin-top:10px;font-family:var(--mono);font-size:12px}
 .trail>div{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:13px}
@@ -245,7 +262,7 @@ select.input{padding-right:6px}
 .checks label{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:13px}
 
 /* ---------- rules ---------- */
-.rules{display:grid;grid-template-columns:420px 1fr;gap:16px;height:100%;padding:16px 24px}
+.rules{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;height:100%;padding:16px 24px}
 .rules>.col{overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:30px}
 .rrow{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 12px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;font-size:13px;text-align:left}
 .rrow.on{border-color:var(--acc)}
@@ -313,3 +330,9 @@ select.input{padding-right:6px}
 .btn.tealbtn:hover{background:#94d6d8}
 .tipcount{display:inline-block;margin-left:8px;padding:0 7px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(124,199,201,.16);color:var(--teal)}
 .linkbtn{border:0;background:none;padding:0;color:var(--teal);text-decoration:underline;font-size:inherit}
+.spcard .minimap{transform:scale(.5);transform-origin:bottom right}
+.spcard .scene>.faint{display:none}
+.rbody{display:flex;flex-direction:column;gap:12px}
+.rbody .code{max-height:none}
+.rbody .editor textarea{min-height:420px}
+.rrow .sum small{display:block;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

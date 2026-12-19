@@ -106,16 +106,16 @@ SCREENS.studio = {
     if (st.sound && st.sound !== 'None') chips.push(`<span class="pill acc">${icon('sounds', 13)} Sound ${st.sound.id} at ${st.sound.volume ?? 100}</span>`);
     if (st.custom) chips.push(`<span class="pill acc">${icon('sounds', 13)} ${esc(st.custom.file)}</span>`);
     chips.push(`<span class="pill">${st.dropSound === 'disable' ? 'Drop sound muted' : st.dropSound === 'enable' ? 'Drop sound on' : 'Normal drop sound: game default'}</span>`);
-    const sceneH = 400;
-    const preview = UI.scene(others.concat([{ x: 50, y: 70, style: st, text: s.text, kind: s.kind, scale: 0.62, art: 34, beamH: 300 }]), {
+    const sceneH = 230;
+    const preview = UI.scene([{ x: 50, y: 74, style: st, text: s.text, kind: s.kind, scale: 0.4, art: 26, beamH: 150 }], {
       h: sceneH, extra: `<div class="tag">${chips.join('')}</div><div class="minimap" title="Minimap">${UI.mapIcon(st.icon, 18) || '<span class="faint small">no icon</span>'}</div><div class="faint small" style="position:absolute;left:14px;bottom:12px">Live preview · item art drawn for this app</div>`
     });
     const b = l.first;
     const lines = S.model.lines.slice(b.start, b.end);
-    const left = `<div class="col" data-scroll="studioL">${preview}
-      <div class="card sec"><div class="hd"><h2>What gets written to the file</h2><button class="btn sm" data-act="copyRule">${icon('copy', 14)}Copy</button></div>
-        <div class="code">${lines.map((x, k) => hl(x, k + 1)).join('\n')}</div>
-        <p class="faint small" style="margin-top:8px">${l.blocks.length > 1 ? `The same style lines go into all ${l.blocks.length} rules that share this look. ` : ''}Only the style lines change. The conditions (which items) stay as they were.</p></div></div>`;
+    const open = !!S.ui.stLines;
+    const left = `<aside class="spv"><div class="card spcard"><div class="sphd"><b>Preview</b><span class="faint small">live</span></div>${preview}
+      <button class="spl" data-act="stLines">${icon('rules', 14)}<span class="grow">${open ? 'Hide' : 'Show'} the lines written to the file</span><span class="faint small">${lines.length}</span></button>
+      ${open ? `<div class="spcode"><div class="code">${lines.map((x, k) => hl(x, k + 1)).join('\n')}</div><div class="row" style="margin-top:8px"><span class="faint small grow">${l.blocks.length > 1 ? `Goes into all ${l.blocks.length} rules with this look.` : 'Only the style lines change.'}</span><button class="btn sm" data-act="copyRule">${icon('copy', 14)}Copy</button></div></div>` : ''}</div></aside>`;
     const vis = st.visibility;
     const colour = (k, name, kw, def) => {
       const c = st[k]; const v = c || def;
@@ -127,7 +127,7 @@ SCREENS.studio = {
     const sndOn = st.sound && st.sound !== 'None';
     const sounds = (S.lists[G()] && S.lists[G()].sounds) || [];
     const icOn = st.icon && st.icon !== 'off', ef = st.effect && st.effect !== 'off' ? st.effect : null;
-    const right = `<div class="col" data-scroll="studioR"><fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:14px">
+    const right = `<div class="sctl" data-scroll="studioR"><fieldset ${ro ? 'disabled' : ''} class="ctlcols">
       <div class="card sec"><div class="hd"><h2>On the ground</h2><span class="kw">Show · Hide · Minimal · Continue</span></div>
         <p class="mute small" style="margin-bottom:10px">What happens when an item matches this look.</p>
         <div class="row">${['Show', 'Hide', 'Minimal'].map(v => `<button class="btn sm${vis === v ? ' pri' : ''}" data-act="stVis" data-v="${v}">${v === 'Minimal' ? 'Minimal (Ruthless only)' : v}</button>`).join('')}</div>
@@ -160,8 +160,8 @@ SCREENS.studio = {
         <div class="row" style="margin-bottom:10px"><button class="btn sm${!st.effect ? ' pri' : ''}" data-act="stBeam" data-v="">None</button><button class="btn sm${st.effect === 'off' ? ' pri' : ''}" data-act="stBeam" data-v="off">Turn off</button></div>
         <div class="swatches">${K.COLORS.map(c => `<button class="swbtn${ef && ef.color === c ? ' on' : ''}" style="background:${UI.NAMED[c]}" title="${c}" data-act="stBeam" data-v="${c}"></button>`).join('')}</div>
         <label class="row small"><input type="checkbox" data-on="stTemp"${ef && ef.temp ? ' checked' : ''}${ef ? '' : ' disabled'}> Only while it drops (the beam fades after)</label></div>
-      <p class="faint small" style="text-align:center;padding:6px">That's every option the game has.</p></fieldset></div>`;
-    return `<div class="studio">${left}${right}</div>`;
+      </fieldset><p class="faint small" style="text-align:center;padding:6px">That's every option the game has.</p></div>`;
+    return `<div class="studio">${right}${left}</div>`;
   }
 };
 function contrastLine(st) {
@@ -195,6 +195,7 @@ Object.assign(ACT, {
   stBeam: el => { const v = el.dataset.v, st = stVal(); patch({ effect: v === '' ? null : v === 'off' ? 'off' : { color: v, temp: !!(st.effect && st.effect.temp) } }, v ? `beam ${v.toLowerCase()}` : 'no beam'); },
   stPickSound: async () => { const n = await run(() => api.pickSound(G())); if (!n) return; await App.loadList(G()); patch({ custom: { file: n, volume: 100, optional: true } }, `sound file ${n}`); },
   playCustom: async el => { const n = el.dataset.name; if (!n) return; const src = await run(() => api.readSound(G(), n)); if (!src) return toast('That sound file is not in the filter folder.', true); new Audio(src).play().catch(() => toast('Could not play that file.', true)); },
+  stLines: () => { S.ui.stLines = !S.ui.stLines; render(); },
   copyRule: () => { const l = cur(); navigator.clipboard.writeText(F.blockText(S.model, l.first)).then(() => toast('Copied.')); }
 });
 Object.assign(ON, {
@@ -394,7 +395,7 @@ SCREENS.check = {
     const it = item(), r = F.match(S.model, it, G(), K), last = r.trail[r.trail.length - 1];
     const name = it.baseType || it.class || 'Item';
     const st = Object.assign({}, r.style || {}, { visibility: r.kind });
-    const scene = UI.scene([{ x: 50, y: 76, style: st, text: name, kind: UI.kindFor(it.class, it.baseType), scale: 0.6, art: 34, beamH: 250 }], { h: 320, extra: `<div class="minimap">${UI.mapIcon(st.icon, 18) || '<span class="faint small">no icon</span>'}</div>` });
+    const scene = UI.scene([{ x: 50, y: 74, style: st, text: name, kind: UI.kindFor(it.class, it.baseType), scale: 0.4, art: 26, beamH: 150 }], { h: 230, extra: `<div class="minimap">${UI.mapIcon(st.icon, 18) || '<span class="faint small">no icon</span>'}</div>` });
     const verdict = r.fallthrough ? `<div class="verdict none"><h2>No rule catches it</h2><p class="mute small" style="margin-top:4px">The game shows it with its plain default look.</p></div>`
       : `<div class="verdict${r.visible ? '' : ' hidden'}"><h2>${r.visible ? 'Shown' : 'Hidden'}, decided by rule ${last.block + 1}</h2>
         <p class="mute small" style="margin:4px 0 10px">${esc(lookName(App.lookOf([last.block])))}. ${soundText(st) !== 'None' ? esc(soundText(st)) + '. ' : ''}${st.icon && st.icon !== 'off' ? esc(iconText(st.icon)) + ' on the minimap. ' : ''}${r.visible ? '' : 'Holding Alt in game still shows it.'}</p>
@@ -412,11 +413,14 @@ SCREENS.check = {
       if (t === 'rarity') return `<span>${n}</span><select class="input" data-on="itemField" data-k="${k}"><option value="">—</option>${K.RARITIES.map(x => `<option${v === x ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
       return `<span>${n}</span><input class="input" ${t === 'num' ? 'type="number"' : `list="${k === 'class' ? 'classlist' : ''}"`} value="${esc(v ?? '')}" data-on="itemField" data-k="${k}">`;
     };
-    return `<div class="icheck"><div class="stack">
-      <div class="paste">${icon('clip', 22)}<h2 style="margin-top:6px">Paste an item here</h2><p class="mute small">In game, hover an item and press Ctrl+C, then Ctrl+V here.</p><textarea class="input" id="pasteBox" data-live="paste" placeholder="Item Class: …"></textarea></div>
-      <div><p class="lbl" style="margin-bottom:6px">Or try one of these</p><div class="row wrap">${EXAMPLES[G()].map(([n], i) => `<button class="chip" data-act="chkEx" data-i="${i}">${esc(n)}</button>`).join('')}</div></div>
-      <div class="card pad kv">${FIELDS.filter(f => G() === 2 || f[0] !== 'unidentifiedItemTier').map(field).join('')}</div><p class="faint small">Leave a field empty if you don't know it. Rules that need it won't match.</p></div>
-      <div class="stack">${scene}${verdict}${tipHtml}${r.trail.length ? `<h2>How the filter got there, top to bottom</h2><div class="trail">${trail}</div>` : ''}</div></div>`;
+    const fields = FIELDS.filter(f => G() === 2 || f[0] !== 'unidentifiedItemTier');
+    return `<div class="icheck"><div class="icmain" data-scroll="checkM">
+      <div class="card pad"><div class="ichd"><h2>The item</h2><span class="faint small">Paste it from the game, pick an example, or fill in what you know. Empty fields are unknown.</span></div>
+        <div class="icpaste"><div class="paste">${icon('clip', 18)}<div class="grow"><b>Paste an item</b><span class="faint small">In game: hover it, Ctrl+C. Here: Ctrl+V.</span></div><textarea class="input" id="pasteBox" data-live="paste" placeholder="Item Class: …"></textarea></div>
+          <div><p class="lbl" style="margin-bottom:6px">Examples</p><div class="row wrap">${EXAMPLES[G()].map(([n], i) => `<button class="chip" data-act="chkEx" data-i="${i}">${esc(n)}</button>`).join('')}</div></div></div>
+        <div class="kv kv3">${fields.map(field).join('')}</div></div>
+      ${verdict}${tipHtml}${r.trail.length ? `<div class="card pad"><h2 style="margin-bottom:10px">How the filter got there, top to bottom</h2><div class="trail">${trail}</div></div>` : ''}</div>
+      <aside class="spv"><div class="card spcard"><div class="sphd"><b>Preview</b><span class="faint small">on the ground</span></div>${scene}</div></aside></div>`;
   }
 };
 Object.assign(ACT, {
@@ -570,6 +574,11 @@ Object.assign(ACT, {
 Object.assign(ON, { themeOpt: el => { S.ui.themeOpts[el.dataset.k] = el.checked; render(); } });
 
 // ---------- Rules ----------
+function rulePreview(b) {
+  const st = Object.assign({}, F.getStyle(b), { visibility: b.kind }), s = App.sampleOfBlock(b);
+  const sc = UI.scene([{ x: 50, y: 74, style: st, text: s.text, kind: s.kind, scale: 0.4, art: 26, beamH: 150 }], { h: 200, extra: `<div class="minimap" title="Minimap">${UI.mapIcon(st.icon, 18) || '<span class="faint small">no icon</span>'}</div>` });
+  return `<div class="card spcard"><div class="sphd"><b>Preview</b><span class="faint small">${b.kind === 'Hide' ? 'hidden (shows with Alt)' : 'on the ground'}</span></div>${sc}</div>`;
+}
 SCREENS.rules = {
   fixed: true,
   title: () => 'Rules',
@@ -584,7 +593,7 @@ SCREENS.rules = {
     const lim = S.ui.ruleLim || 200;
     const b = S.ruleBi != null && S.model.blocks[S.ruleBi] && (list.includes(S.model.blocks[S.ruleBi]) || !list.length) ? S.model.blocks[S.ruleBi] : list[0];
     if (b) S.ruleBi = b.index;
-    const row = x => { const st = F.getStyle(x); const l = App.lookOf([x.index]); return `<button class="rrow${b && x.index === b.index ? ' on' : ''}" data-act="ruleSel" data-b="${x.index}"><span class="no">#${x.index + 1}</span><span class="kd ${x.kind}">${x.kind}</span><span class="sum">${esc(l.group ? l.group.section + ' · ' + l.group.label : summaryOf(x) || 'any item')}</span><span class="row">${bad.has(x.index) ? `<span style="color:var(--red)">${icon('warn', 14)}</span>` : ''}<span class="aa" style="${UI.labelCSS(st, 0.3).replace(/font-size:[^;]+;/, '')}">Aa</span></span></button>`; };
+    const row = x => { const st = F.getStyle(x); const l = App.lookOf([x.index]); return `<button class="rrow${b && x.index === b.index ? ' on' : ''}" data-act="ruleSel" data-b="${x.index}"><span class="no">#${x.index + 1}</span><span class="kd ${x.kind}">${x.kind}</span><span class="sum">${esc(l.group ? l.group.section + ' · ' + l.group.label : summaryOf(x) || 'any item')}${l.group ? `<small>${esc(summaryOf(x) || 'any item')}</small>` : ''}</span><span class="row">${bad.has(x.index) ? `<span style="color:var(--red)">${icon('warn', 14)}</span>` : ''}<span class="aa" style="${UI.labelCSS(st, 0.3).replace(/font-size:[^;]+;/, '')}">Aa</span></span></button>`; };
     const left = `<div class="col" data-scroll="rulesL"><div class="row wrap"><input class="input grow" id="ruleQ" data-live="ruleQ" placeholder="Search, e.g. Waystone or SetFontSize" value="${esc(S.ui.ruleQ || '')}"></div>
       <div class="row wrap">${['All', 'Shown', 'Hidden', 'Problems'].map(x => `<button class="chip${f === x ? ' on' : ''}" data-act="ruleF" data-v="${x}">${x}${x === 'Problems' && probs.length ? ' · ' + probs.length : ''}</button>`).join('')}</div>
       ${probs.length ? `<div class="banner bad">${icon('warn', 16)}<span>${plural(probs.length, 'problem')}: ${esc(probs[0].msg)} in rule ${probs[0].block + 1}. The game will refuse the whole file until it's fixed.</span></div>` : ''}
@@ -601,7 +610,7 @@ SCREENS.rules = {
       right = `<div class="col" data-scroll="rulesR"><div class="card pad stack"><div class="row"><h2 class="grow">Rule ${b.index + 1} <span class="faint small" style="font-family:Inter;font-weight:400">${esc(l.group ? l.group.section + ' · ' + l.group.label : '')}</span></h2></div>
         <div class="row wrap"><button class="btn sm" data-act="ruleMove" data-d="-1"${b.index ? '' : ' disabled'}>${icon('up', 14)}Move up</button><button class="btn sm" data-act="ruleMove" data-d="1"${b.index < S.model.blocks.length - 1 ? '' : ' disabled'}>${icon('down', 14)}Move down</button>
           <button class="btn sm" data-act="ruleDup">${icon('copy', 14)}Duplicate</button><button class="btn sm" data-act="ruleForm">${icon('items', 14)}Edit as form</button><button class="btn sm" data-act="ruleEdit">${icon('edit', 14)}Edit text</button></div>
-        ${code}
+        <div class="rbody">${rulePreview(b)}<div>${code}</div></div>
         <div class="row">${pr.length ? `<button class="btn pri" data-act="ruleFix">Remove the ${pr.length > 1 ? plural(pr.length, 'bad line') : 'bad line'}</button>` : ''}<button class="btn danger" data-act="ruleDel">${icon('trash', 14)}Delete this rule</button></div></div>
         <p class="faint small">Rules are read top to bottom. The first one that matches an item decides its look, unless it says to keep checking.</p></div>`;
     }
