@@ -345,3 +345,7 @@ select.input{padding-right:6px}
 .pgrp.pmiss{border-left:3px solid var(--acc);padding-left:10px;margin-left:-13px}
 .ppanel .vals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ppanel .vadd{width:200px}
+.vtxt{cursor:text;border-radius:4px;padding:0 2px;margin:0 -2px}
+.vtxt:hover,.vtxt:focus-visible{background:var(--line);outline:0}
+.vedit{width:180px;border-color:var(--acc)}
+.vhint{flex-basis:100%;margin:2px 0 0;font-size:11.5px;color:var(--faint)}

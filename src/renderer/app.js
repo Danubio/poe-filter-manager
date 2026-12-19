@@ -244,7 +244,37 @@ document.addEventListener('input', e => {
   const el = e.target.closest('[data-live]');
   if (el && ON[el.dataset.live]) ON[el.dataset.live](el, e);
 });
+// ---------- pill inputs: a list of values as pills, each editable in place, plus a box that adds more ----------
+// o: { vals, act, from, edit, list, attrs, placeholder, id }. ACT names used: <act>Add, <act>Rm, <act>Edit,
+// <act>Set, <act>Cancel. data-k is the index in the full list (vals start at index `from`); edit is that index or -1.
+const pillHint = list => list
+  ? 'Type to search, click a suggestion to add it. Enter adds what you typed. Click a pill to edit it, × removes it.'
+  : 'Type a name and press Enter to add it (commas add several). Click a pill to edit it, × removes it.';
+function pills(o) {
+  const a = o.act, at = o.attrs || '', from = o.from || 0, ls = o.list ? ` list="${o.list}"` : '';
+  const one = (v, n) => { const k = n + from;
+    return k === o.edit
+      ? `<input class="input vadd vedit" value="${esc(v)}"${ls} data-pick data-enter="${a}Set" data-esc="${a}Cancel" data-blur="${a}Set" data-k="${k}"${at}>`
+      : `<span class="vchip"><span class="vtxt" role="button" tabindex="0" title="Click to edit" data-act="${a}Edit" data-k="${k}"${at}>${esc(v)}</span><button title="Remove" data-act="${a}Rm" data-k="${k}"${at}>×</button></span>`; };
+  return `<div class="vals">${o.vals.map(one).join('')}<input class="input vadd"${o.id ? ` id="${o.id}"` : ''} placeholder="${esc(o.placeholder || '+ add')}"${ls} data-pick data-enter="${a}Add"${at}>
+    <p class="vhint">${pillHint(o.list)}</p></div>`;
+}
+// Put the cursor back after a re-render: in the box being edited, or in the add box that matches `sel`.
+function pillFocus(sel) { setTimeout(() => { const el = document.querySelector('.vedit') || (sel && document.querySelector(sel)); if (el) { el.focus(); if (el.classList.contains('vedit')) el.select(); } }, 0); }
+// Picking a suggestion from the list adds it right away; typing still needs Enter.
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.matches || !el.matches('input[data-pick][list]') || (e.inputType && e.inputType !== 'insertReplacementText')) return;
+  const dl = document.getElementById(el.getAttribute('list'));
+  if (!dl || ![...dl.options].some(o => o.value === el.value)) return;
+  const fn = ACT[el.dataset.enter]; if (fn) fn(el, e);
+});
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (el.matches && el.matches('[data-blur]') && el.isConnected && ACT[el.dataset.blur]) ACT[el.dataset.blur](el, e);
+});
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && e.target.matches && e.target.matches('[data-esc]') && ACT[e.target.dataset.esc]) { e.preventDefault(); e.stopImmediatePropagation(); ACT[e.target.dataset.esc](e.target, e); return; }
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); }
   if ((e.ctrlKey || e.metaKey) && k === 'z' && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
@@ -286,6 +316,6 @@ async function start() {
 }
 
 window.App = { S, SCREENS, ACT, ON, F, K, api, $, esc, icon, toast, run, busy, ask, ago, when, plural, headInfo, strictName, sampleOf, sampleOfBlock, lookOf,
-  loadList, loadLists, summary, thumb, topLooks, openFile, closeFile, setText, undo, save, createFilter, render, go, gameOfPath, reparse };
+  loadList, loadLists, summary, thumb, topLooks, openFile, closeFile, setText, undo, save, createFilter, render, go, gameOfPath, reparse, pills, pillFocus };
 window.addEventListener('DOMContentLoaded', start);
 })();

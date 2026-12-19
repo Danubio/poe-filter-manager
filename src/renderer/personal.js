@@ -55,9 +55,8 @@ function missBanner(miss, fromBuild) {
     <p class="small">Still missing: ${names}. Please pick ${miss.length > 1 ? 'them' : 'it'} below. Without ${miss.length > 1 ? 'them' : 'it'}, the tips probably won't cover everything they could for your build.</p></div>`;
 }
 function huntPicker(g, p) {
-  const list = A.baseNames(g);
-  const chipsHtml = p.hunt.map(b => `<span class="vchip">${esc(b)}<button title="Remove" data-act="pHuntRm" data-v="${esc(b)}">×</button></span>`).join('');
-  return `<div class="vals" style="margin-top:8px">${chipsHtml}<input class="input vadd" id="pHuntBox" placeholder="+ add a base" list="baselist" data-enter="pHuntAdd"><button class="btn sm" data-act="pHuntAdd">Add</button></div>
+  const list = A.baseNames(g), ed = S.ui.pillEdit && S.ui.pillEdit.hunt ? S.ui.pillEdit.k : -1;
+  return `<div style="margin-top:8px">${App.pills({ vals: p.hunt, act: 'pHunt', edit: ed, list: 'baselist', id: 'pHuntBox', placeholder: '+ add a base' })}</div>
     <datalist id="baselist">${list.map(b => `<option value="${esc(b)}">`).join('')}</datalist>`;
 }
 function panel() {
@@ -83,7 +82,7 @@ function panel() {
         ${group('main', 'Main hand', chips(data.main, p.main, 'pMain', A.nice), miss, fromBuild)}
         ${group('off', 'Off hand', chips(data.off, p.off, 'pOff', A.nice) + offNote, miss, fromBuild)}
         ${group('defs', 'Armour you wear', chips(A.DEFS.map(x => x.id), p.defs, 'pDef', id => A.DEFS.find(x => x.id === id).name) + `<p class="small faint" style="margin-top:6px">${esc(A.DEFS.filter(x => p.defs.includes(x.id)).map(x => x.look).join('. ') || 'Pick at least one so armour tips know what to keep.')}</p>`, miss, fromBuild)}</section>
-      <section><h3>Bases you're hunting</h3><p class="small faint">Optional. Type a base name and pick it from the list, then Enter or Add.</p>
+      <section><h3>Bases you're hunting</h3><p class="small faint">Optional.</p>
         ${huntPicker(g, p)}
         ${p.uniques.length ? `<p class="lbl" style="margin:12px 0 6px">Uniques in your build (bases)</p>${chips(p.uniques, p.uniques, 'pUni')}` : ''}</section>
     </div>
@@ -92,19 +91,19 @@ function panel() {
 }
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.concat(v));
 Object.assign(ACT, {
-  pOpen: () => { S.ui.pDraft = null; S.ui.panel = true; render(); setTimeout(() => { const b = document.getElementById('pobBox'); if (b) b.focus(); }, 0); },
-  pClose: () => { S.ui.panel = false; S.ui.pDraft = null; render(); },
+  pOpen: () => { S.ui.pDraft = null; S.ui.pillEdit = null; S.ui.panel = true; render(); setTimeout(() => { const b = document.getElementById('pobBox'); if (b) b.focus(); }, 0); },
+  pClose: () => { S.ui.panel = false; S.ui.pDraft = null; S.ui.pillEdit = null; render(); },
   pCls: el => { const d = draft(); d.p = d.p.cls === el.dataset.v ? A.blank() : Object.assign(A.defaults(d.game, el.dataset.v), { hunt: d.p.hunt, uniques: d.p.uniques }); render(); },
   pAsc: el => { const d = draft(); d.p.asc = d.p.asc === el.dataset.v ? '' : el.dataset.v; render(); },
   pMain: el => { const d = draft(); d.p.main = toggle(d.p.main, el.dataset.v); render(); },
   pOff: el => { const d = draft(); d.p.off = toggle(d.p.off, el.dataset.v); render(); },
   pDef: el => { const d = draft(); d.p.defs = toggle(d.p.defs, el.dataset.v); render(); },
   pUni: el => { const d = draft(); d.p.uniques = toggle(d.p.uniques, el.dataset.v); render(); },
-  pNone: async () => { await saveProfile(gameNow(), null); S.ui.panel = false; S.ui.pDraft = null; render(); toast('No build saved. No tips will show.'); },
+  pNone: async () => { await saveProfile(gameNow(), null); S.ui.panel = false; S.ui.pDraft = null; S.ui.pillEdit = null; render(); toast('No build saved. No tips will show.'); },
   pDone: async () => {
     const d = draft();
     await saveProfile(d.game, A.isSet(d.p) ? d.p : null);
-    S.ui.panel = false; S.ui.pDraft = null; S.ui.tierSec = null; render();
+    S.ui.panel = false; S.ui.pDraft = null; S.ui.pillEdit = null; S.ui.tierSec = null; render();
     if (A.isSet(d.p)) toast(S.file ? `Saved. Tips for your ${A.short(d.p)} are in Tiers and Item check.` : `Saved. Open a filter to see tips for your ${A.short(d.p)}.`);
   },
   pobRead: async () => {
@@ -118,20 +117,36 @@ Object.assign(ACT, {
     } catch (e) { toast(e.message, true); }
   }
 });
+// Names typed or picked for "Bases you're hunting": matched to a known base whatever the capitals, unknown ones kept with a warning.
+function huntNames(d, v) {
+  const known = A.baseNames(d.game);
+  return v.split(/\s*,\s*/).filter(Boolean).map(x => {
+    const name = known.find(b => b.toLowerCase() === x.toLowerCase());
+    if (!name) toast(`"${x}" isn't a weapon or armour base we know. Kept anyway; check the spelling.`);
+    return name || x;
+  });
+}
 Object.assign(ACT, {
-  pHuntAdd: () => {
-    const box = document.getElementById('pHuntBox'); const v = box && box.value.trim(); if (!v) return;
-    const d = draft(), known = A.baseNames(d.game);
-    const name = known.find(b => b.toLowerCase() === v.toLowerCase()) || v;
-    if (!d.p.hunt.includes(name)) d.p.hunt = d.p.hunt.concat(name).sort();
-    render();
-    if (!known.includes(name)) toast(`"${name}" isn't a weapon or armour base we know. Kept anyway; check the spelling.`);
-    setTimeout(() => { const b = document.getElementById('pHuntBox'); if (b) b.focus(); }, 0);
+  pHuntAdd: el => {
+    const v = el.value.trim(); if (!v) return;
+    const d = draft(), names = huntNames(d, v);
+    d.p.hunt = [...new Set(d.p.hunt.concat(names))].sort();
+    render(); App.pillFocus('#pHuntBox');
   },
-  pHuntRm: el => { const d = draft(); d.p.hunt = d.p.hunt.filter(x => x !== el.dataset.v); render(); },
+  pHuntRm: el => { const d = draft(); d.p.hunt = d.p.hunt.filter((x, k) => k !== Number(el.dataset.k)); render(); },
+  pHuntEdit: el => { S.ui.pillEdit = { hunt: true, k: Number(el.dataset.k) }; render(); App.pillFocus(); },
+  pHuntCancel: () => { S.ui.pillEdit = null; render(); },
+  pHuntSet: el => {
+    const e = S.ui.pillEdit, k = Number(el.dataset.k);
+    if (!e || !e.hunt || e.k !== k) return;
+    S.ui.pillEdit = null;
+    const d = draft(), rest = d.p.hunt.filter((x, n) => n !== k);
+    d.p.hunt = [...new Set(rest.concat(huntNames(d, el.value.trim())))].sort();
+    render();
+  },
   pJump: el => { const t = document.getElementById('pg-' + el.dataset.v); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.panel) { S.ui.panel = false; S.ui.pDraft = null; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.panel) { S.ui.panel = false; S.ui.pDraft = null; S.ui.pillEdit = null; render(); } });
 
 // ---------- tips ----------
 // Every tip for the open filter, with .applied (written into it) and .open (waiting for a choice).
