@@ -70,7 +70,11 @@ There are no analytics, update checks, crash reports or ads, and there's no sign
 
 ## Build from source
 
-Requires Node.js 22 or newer.
+**On Windows, double-click `build-exe.cmd`.** It checks Git and Node.js and tells you the `winget` command if one is missing. Then it gets the latest code, installs dependencies, runs the tests and builds the exe. The exe and its SHA-256 land in `release\`. Run it again any time to update. `scripts\build-exe.ps1 -NoPull` builds what's on disk without updating, and `-SkipTests` skips the tests.
+
+Run on its own, outside the repository, the script first clones the code into `%USERPROFILE%\poe-filter-manager`.
+
+By hand (Node.js 20 or newer):
 
 ```
 npm install
