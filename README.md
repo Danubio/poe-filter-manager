@@ -29,7 +29,13 @@ Keep several filters per game, change how every drop looks and sounds, and see t
 
 ## Install
 
-There's no download yet. A ready-made exe will be offered once the app is stable. Until then, [build it from source](#build-from-source): on Windows, double-click `build-exe.cmd`. It takes a few minutes and gives you a portable exe in `release\`, with no installer and nothing to uninstall.
+There's no download yet. A ready-made exe will be offered once the app is stable. Until then, build it yourself with the script in this repository. It takes a few minutes:
+
+1. Get the code: on this page click **Code → Download ZIP** and unzip it, or `git clone https://github.com/Danubio/poe-filter-manager.git`.
+2. In that folder, double-click **[`build-exe.cmd`](build-exe.cmd)**. If Git or Node.js is missing, it tells you the `winget` command to install it.
+3. The finished `PoE-Filter-Manager-<version>-portable.exe` opens in the `release\` folder. It's portable, so there's no installer and nothing to uninstall.
+
+More options are under [Build from source](#build-from-source).
 
 The exe you build isn't code-signed, so Windows SmartScreen asks once: choose **More info**, then **Run anyway**.
 
@@ -69,9 +75,9 @@ There are no analytics, update checks, crash reports or ads, and there's no sign
 
 ## Build from source
 
-**On Windows, double-click `build-exe.cmd`.** It checks Git and Node.js and tells you the `winget` command if one is missing. Then it gets the latest code, installs dependencies, runs the tests and builds the exe. The exe and its SHA-256 land in `release\`. Run it again any time to update. `scripts\build-exe.ps1 -NoPull` builds what's on disk without updating, and `-SkipTests` skips the tests.
+**On Windows, double-click `build-exe.cmd`.** It checks Git and Node.js and tells you the `winget` command if one is missing. Then it installs dependencies, runs the tests and builds the exe. The exe and its SHA-256 land in `release\`. Run it again any time to update. `scripts\build-exe.ps1 -NoPull` builds what's on disk without updating, and `-SkipTests` skips the tests.
 
-Run on its own, outside the repository, the script first clones the code into `%USERPROFILE%\poe-filter-manager`.
+With a Git clone, it pulls the latest code first. From a ZIP, it builds the code as you downloaded it; download a new ZIP to update.
 
 By hand (Node.js 20 or newer):
 

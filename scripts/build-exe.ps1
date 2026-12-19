@@ -7,15 +7,14 @@
     .\scripts\build-exe.ps1 -SkipTests    # skip the unit tests
 
   Run on its own (outside the repository), it clones the repository into
-  %USERPROFILE%\poe-filter-manager first. Git asks you to sign in to GitHub
-  the first time, because the repository is private.
+  %USERPROFILE%\poe-filter-manager first.
 
   The finished exe and its SHA-256 go to the "release" folder, which opens at the end.
 #>
 param(
   [switch]$NoPull,
   [switch]$SkipTests,
-  [string]$Branch = 'claude/filter-manager-v1',
+  [string]$Branch = 'main',
   [string]$Repo = 'https://github.com/Danubio/poe-filter-manager.git'
 )
 $ErrorActionPreference = 'Stop'
@@ -32,14 +31,16 @@ function Has($cmd) { return [bool](Get-Command $cmd -ErrorAction SilentlyContinu
 # ---------- tools ----------
 Step 'Checking tools'
 $missing = @()
-if (-not (Has 'git')) { $missing += 'Git    ->  winget install --id Git.Git -e' }
+$inRepo = Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'package.json')
+# Git is only needed to download or update the code, not to build a ZIP copy.
+if (-not (Has 'git') -and (-not $inRepo -or (Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) '.git')))) { $missing += 'Git    ->  winget install --id Git.Git -e' }
 if (-not (Has 'node')) { $missing += 'Node   ->  winget install --id OpenJS.NodeJS.LTS -e' }
 if ($missing.Count) {
   Fail ("Missing tools. Install them, close this window, then run the script again:`n  " + ($missing -join "`n  "))
 }
 $nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])
 if ($nodeMajor -lt 20) { Fail "Node $(node --version) is too old. Install 20 or newer: winget install --id OpenJS.NodeJS.LTS -e" }
-Write-Host "git $((git --version) -replace 'git version ','')  |  node $(node --version)"
+Write-Host "$(if (Has 'git') { (git --version) -replace 'git version ','git ' } else { 'no git (ZIP copy)' })  |  node $(node --version)"
 
 # ---------- where the code is ----------
 $here = Split-Path -Parent $PSScriptRoot
