@@ -100,7 +100,74 @@ Energy Shield: 300
   assert.deepStrictEqual(r.profile.main, ['Wands']);
   assert.deepStrictEqual(r.profile.defs, ['es']);
   assert.deepStrictEqual(r.profile.uniques, ['Gold Circlet']);
-  assert.ok(r.profile.hunt.includes('Vile Robe'));
+  assert.deepStrictEqual(r.profile.hunt, [], 'hunting is never filled in from what you wear');
+});
+
+// A Path of Building export in the shape PoB writes it: skill sets, socket groups, item sets.
+function pobXml({ cls, asc, main = 1, groups, items = [], slots = {} }) {
+  const gems = g => g.map(([name, id]) => `<Gem nameSpec="${name}" skillId="${id || ''}" enabled="true" level="20"/>`).join('');
+  const skillEls = groups.map(g => `<Skill enabled="true" mainActiveSkill="1" slot="">${gems(g)}</Skill>`).join('');
+  const itemEls = items.map((t, i) => `<Item id="${i + 1}">\n${t}\n</Item>`).join('');
+  const slotEls = Object.entries(slots).map(([n, id]) => `<Slot name="${n}" itemId="${id}"/>`).join('');
+  return `<PathOfBuilding><Build className="${cls}" ascendClassName="${asc}" level="62" mainSocketGroup="${main}"/>
+<Skills activeSkillSet="1"><SkillSet id="1">${skillEls}</SkillSet></Skills>
+<Items activeItemSet="1">${itemEls}<ItemSet id="1">${slotEls}</ItemSet></Items></PathOfBuilding>`;
+}
+const readPoB = (xml, g) => A.fromPoB(xml, g, s => require('./tiny-xml')(s));
+const gasArrow = [[['Gas Arrow', 'GasArrowPlayer'], ['Fork', 'SupportForkPlayer']], [['Poisonburst Arrow', 'PoisonburstArrowPlayer']], [['Detonate Dead', 'DetonateDeadPlayer']]];
+
+test('Path of Building: a Gas Arrow Shadow with no weapon reads as bows, not the Shadow\'s daggers', () => {
+  const r = readPoB(pobXml({ cls: 'Shadow', asc: 'Infiltrator', groups: gasArrow }), 2);
+  assert.strictEqual(r.profile.cls, 'Shadow');
+  assert.strictEqual(r.profile.asc, 'Infiltrator');
+  assert.deepStrictEqual(r.profile.main, ['Bows']);
+  assert.deepStrictEqual(r.profile.off, ['Quivers']);
+  assert.deepStrictEqual(r.profile.defs, [], 'no armour equipped, so none is assumed');
+  assert.match(r.read.why.main, /Gas Arrow \(main skill\)/);
+  assert.ok(r.read.notes.some(n => /armour/i.test(n)));
+});
+
+test('Path of Building: bow and armour equipped are read from their bases', () => {
+  const r = readPoB(pobXml({ cls: 'Shadow', asc: 'Infiltrator', groups: gasArrow,
+    items: ['Rarity: RARE\nStorm Song\nRecurve Bow\nItem Level: 60', 'Rarity: MAGIC\nVicious Shortbow of Skill', 'Rarity: RARE\nGale Hide\nQuilted Vest\nItem Level: 55', 'Rarity: NORMAL\nBroadhead Quiver'],
+    slots: { 'Weapon 1': 1, 'Weapon 2': 4, 'Weapon 1 Swap': 2, 'Body Armour': 3 } }), 2);
+  assert.deepStrictEqual(r.profile.main, ['Bows']);
+  assert.deepStrictEqual(r.profile.off, ['Quivers']);
+  assert.deepStrictEqual(r.profile.defs, ['ev']);
+  assert.match(r.read.why.main, /equipped Recurve Bow/);
+});
+
+test('Path of Building: skills win over a weapon they can\'t use', () => {
+  const r = readPoB(pobXml({ cls: 'Shadow', asc: 'Infiltrator', groups: gasArrow,
+    items: ['Rarity: NORMAL\nGlass Shank'], slots: { 'Weapon 1': 1 } }), 2);
+  assert.deepStrictEqual(r.profile.main, ['Bows']);
+  assert.ok(r.read.notes.some(n => /went with the skills/.test(n)));
+});
+
+test('Path of Building: a grenade Mercenary reads as crossbows', () => {
+  const r = readPoB(pobXml({ cls: 'Mercenary', asc: 'Tactician', groups: [[['Explosive Grenade', 'ExplosiveGrenadePlayer']], [['Galvanic Shards', 'GalvanicShardsPlayer']], [['Herald of Ash', 'HeraldOfAshPlayer']]] }), 2);
+  assert.deepStrictEqual(r.profile.main, ['Crossbows']);
+  assert.deepStrictEqual(r.profile.off, []);
+});
+
+test('Path of Building: a PoE 1 two-hand axe build reads as two-hand axes, not one-hand', () => {
+  const r = readPoB(pobXml({ cls: 'Marauder', asc: 'Berserker', groups: [[['Cyclone', 'Cyclone']], [['Blood Rage', 'BloodRage']]],
+    items: ['Rarity: RARE\nRapture Edge\nDespot Axe', 'Rarity: RARE\nCorpse Shell\nGlorious Plate\nArmour: 900'], slots: { 'Weapon 1': 1, 'Body Armour': 2 } }), 1);
+  assert.deepStrictEqual(r.profile.main, ['Two Hand Axes']);
+  assert.deepStrictEqual(r.profile.defs, ['ar']);
+});
+
+test('Path of Building: a PoE 1 Cyclone build with nothing equipped asks instead of guessing', () => {
+  const r = readPoB(pobXml({ cls: 'Duelist', asc: 'Slayer', groups: [[['Cyclone', 'Cyclone']]] }), 1);
+  assert.deepStrictEqual(r.profile.main, []);
+  assert.ok(r.read.notes.length);
+});
+
+test('Path of Building: PoE 1 rapiers and swords and PoE 2 staves come from the base table', () => {
+  assert.strictEqual(A.readItem('Rarity: RARE\nHate Spike\nJewelled Foil', 1).cls, 'Thrusting One Hand Swords');
+  assert.strictEqual(A.readItem('Rarity: RARE\nDoom Song\nReaver Sword', 1).cls, 'Two Hand Swords');
+  assert.strictEqual(A.readItem('Rarity: NORMAL\nAshen Staff', 2).cls, 'Staves');
+  assert.strictEqual(A.readItem('Rarity: NORMAL\nWrapped Quarterstaff', 2).cls, 'Quarterstaves');
 });
 
 const dir = process.env.NEVERSINK_DIR;

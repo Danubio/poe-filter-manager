@@ -2,7 +2,7 @@
 // A profile never changes a filter by itself. A tip is applied only when the user picks
 // one of its actions; the rules it writes are tagged "!personal:<tip>:<action>" so they
 // can be found, undone, or refreshed later.
-(function (exportTo, FilterLib) {
+(function (exportTo, FilterLib, PobData) {
   const DEFS = [ // A to Z by name
     { id: 'ar', name: 'Armour', kw: 'BaseArmour', prop: 'baseArmour', look: 'Plate, the Strength look' },
     { id: 'es', name: 'Energy shield', kw: 'BaseEnergyShield', prop: 'baseEnergyShield', look: 'Robes and crowns, the Intelligence look' },
@@ -272,58 +272,170 @@
   }
 
   // ---------- Path of Building ----------
-  // xml: the decoded build. Returns a profile plus what was read, for showing.
+  // Bases and skills come from Path of Building's own data (pob-data.js, made by
+  // scripts/gen-pob-data.js). Nothing is filled in from the class: only from what the build shows.
+  const ARMOUR_SLOTS = ['Helmet', 'Body Armour', 'Gloves', 'Boots'];
+  const WEAPON_SLOTS = ['Weapon 1', 'Weapon 2', 'Weapon 1 Swap', 'Weapon 2 Swap'];
+  const baseKeys = {};
+  function pob(game) {
+    const g = game === 1 ? 1 : 2, t = (PobData && PobData[g]) || { weapons: {}, armour: {}, skills: {} };
+    if (!baseKeys[g]) baseKeys[g] = Object.keys(t.weapons).concat(Object.keys(t.armour)).sort((a, b) => b.length - a.length);
+    return { t, keys: baseKeys[g] };
+  }
+  // For new bases Path of Building's data doesn't have yet.
+  function guessClass(base, list) {
+    const b = base.toLowerCase();
+    const map = [['quarterstaff', 'Quarterstaves'], ['warstaff', 'Warstaves'], ['crossbow', 'Crossbows'], ['bow', 'Bows'], ['wand', 'Wands'], ['sceptre', 'Sceptres'], ['staff', 'Staves'],
+      ['focus', 'Foci'], ['quiver', 'Quivers'], ['buckler', 'Bucklers'], ['targe', 'Targes'], ['tower shield', 'Tower Shields'], ['crest shield', 'Crest Shields'], ['shield', 'Shields'],
+      ['spear', 'Spears'], ['talisman', 'Talismans'], ['trap', 'Traps'], ['claw', 'Claws'], ['rune dagger', 'Rune Daggers'], ['dagger', 'Daggers'], ['kris', 'Daggers'],
+      ['rapier', 'Thrusting One Hand Swords'], ['foil', 'Thrusting One Hand Swords'], ['greatsword', 'Two Hand Swords'], ['sword', 'One Hand Swords'], ['blade', 'One Hand Swords'],
+      ['greathammer', 'Two Hand Maces'], ['maul', 'Two Hand Maces'], ['greatclub', 'Two Hand Maces'], ['mace', 'One Hand Maces'], ['club', 'One Hand Maces'], ['hammer', 'One Hand Maces']];
+    const hit = map.find(([k]) => b.includes(k));
+    return hit && list.includes(hit[1]) ? hit[1] : null;
+  }
+  // One <Item>: its rarity, base, item class (weapons and off hands) and defences (armour).
+  function readItem(text, game) {
+    const { t, keys } = pob(game), d = data(game);
+    const lines = (text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const rl = lines.findIndex(l => /^Rarity:/i.test(l));
+    const rarity = rl >= 0 ? lines[rl].replace(/^Rarity:\s*/i, '').toLowerCase() : '';
+    const names = lines.slice(rl + 1).filter(l => !/:/.test(l) && !/^\{/.test(l)).slice(0, 3);
+    let base = names.find(n => t.weapons[n] || t.armour[n]) || '';
+    if (!base) { // a magic name: "Vicious Recurve Bow of Skill"
+      for (const n of names) { const k = keys.find(k => (' ' + n + ' ').includes(' ' + k + ' ')); if (k) { base = k; break; } }
+    }
+    if (!base) base = (rarity === 'rare' || rarity === 'unique' ? names[1] || names[0] : names[0]) || '';
+    const classLine = lines.find(l => /^Item Class:/i.test(l));
+    const all = d.main.concat(d.off);
+    let cls = classLine ? classLine.replace(/^Item Class:\s*/i, '') : t.weapons[base] || null;
+    if (!cls && !t.armour[base]) cls = guessClass(base, all);
+    if (cls && !all.includes(cls)) cls = null;
+    const defs = new Set((t.armour[base] || '').split(',').filter(Boolean));
+    if (lines.some(l => /^Armour:\s*[1-9]/i.test(l))) defs.add('ar');
+    if (lines.some(l => /^Evasion( Rating)?:\s*[1-9]/i.test(l))) defs.add('ev');
+    if (lines.some(l => /^Energy Shield:\s*[1-9]/i.test(l))) defs.add('es');
+    return { rarity, base, name: names[0] || '', cls, defs: [...defs] };
+  }
+  // Active skills and the weapons they need. The main skill counts most.
+  function readSkills(doc, game, mainGroup) {
+    const { t } = pob(game);
+    const look = (id, name) => t.skills[id] || t.skills[name.toLowerCase()] || null;
+    const isSupport = (id, name) => /^Support/i.test(id) || / Support$/i.test(name);
+    const skillsEl = doc.getElementsByTagName('Skills')[0];
+    const setsEl = skillsEl ? Array.from(skillsEl.getElementsByTagName('SkillSet')) : [];
+    const activeSet = skillsEl && skillsEl.getAttribute('activeSkillSet');
+    const set = setsEl.find(s => s.getAttribute('id') === activeSet) || setsEl[0] || skillsEl || doc;
+    const groups = Array.from(set.getElementsByTagName('Skill'));
+    const out = [];
+    groups.forEach((grp, i) => {
+      if (grp.getAttribute('removed') === 'true' || grp.getAttribute('enabled') === 'false') return;
+      const isMain = i + 1 === mainGroup;
+      const mainGem = Number(grp.getAttribute('mainActiveSkill')) || 1;
+      let active = 0;
+      for (const g of Array.from(grp.getElementsByTagName('Gem'))) {
+        const id = g.getAttribute('skillId') || '', name = g.getAttribute('nameSpec') || '';
+        if (g.getAttribute('enabled') === 'false' || isSupport(id, name)) continue;
+        active++;
+        const main = isMain && active === mainGem;
+        out.push({ name: name || id, classes: look(id, name), main, weight: main ? 3 : isMain ? 2 : 1 });
+      }
+    });
+    // Older exports and simple tests put <Gem> straight under <Skills>.
+    if (!groups.length && skillsEl) {
+      for (const g of Array.from(skillsEl.getElementsByTagName('Gem'))) {
+        const id = g.getAttribute('skillId') || '', name = g.getAttribute('nameSpec') || '';
+        if (isSupport(id, name)) continue;
+        out.push({ name: name || id, classes: look(id, name), main: !out.length, weight: out.length ? 1 : 3 });
+      }
+    }
+    return out;
+  }
+
+  // xml: the decoded build. Returns a profile, what was read, and why each choice was made.
   function fromPoB(xml, game, parseXml) {
     const doc = parseXml(xml);
     const build = doc.getElementsByTagName('Build')[0];
     if (!build) throw new Error('That isn\'t a Path of Building export.');
+    const d = data(game);
     const cls = build.getAttribute('className') || '', asc = build.getAttribute('ascendClassName') || '';
     const level = Number(build.getAttribute('level')) || null;
+    const mainGroup = Number(build.getAttribute('mainSocketGroup') || build.getAttribute('mainSkillIndex')) || 1;
+
+    // items, and the item set in use first (the other sets count for weapons only)
     const items = {};
-    for (const it of Array.from(doc.getElementsByTagName('Item'))) {
-      const id = it.getAttribute('id');
-      const lines = (it.textContent || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const rl = lines.findIndex(l => /^Rarity:/i.test(l));
-      const rarity = rl >= 0 ? lines[rl].replace(/^Rarity:\s*/i, '').toLowerCase() : '';
-      const names = lines.slice(rl + 1).filter(l => !/:/.test(l) && !/^\{/.test(l));
-      const base = rarity === 'rare' || rarity === 'unique' ? names[1] || names[0] : names[0];
-      const def = { ar: lines.some(l => /^Armour:\s*[1-9]/i.test(l)), ev: lines.some(l => /^Evasion( Rating)?:\s*[1-9]/i.test(l)), es: lines.some(l => /^Energy Shield:\s*[1-9]/i.test(l)) };
-      items[id] = { rarity, base: base || '', name: names[0] || '', def };
-    }
-    const slots = {};
-    const sets = Array.from(doc.getElementsByTagName('ItemSet'));
-    const slotEls = sets.length ? Array.from(sets[0].getElementsByTagName('Slot')) : Array.from(doc.getElementsByTagName('Slot'));
-    for (const s of slotEls) { const id = s.getAttribute('itemId'); if (id && id !== '0' && items[id]) slots[s.getAttribute('name')] = items[id]; }
-    const skills = [];
-    for (const g of Array.from(doc.getElementsByTagName('Gem'))) {
-      const n = g.getAttribute('nameSpec') || g.getAttribute('skillId') || '';
-      if (n && !/support/i.test(g.getAttribute('skillId') || '') && skills.length < 6 && !skills.includes(n)) skills.push(n);
-    }
-    const d = data(game);
-    const guessClass = (base, list) => {
-      const b = base.toLowerCase();
-      const map = [['quarterstaff', 'Quarterstaves'], ['warstaff', 'Warstaves'], ['crossbow', 'Crossbows'], ['bow', 'Bows'], ['wand', 'Wands'], ['sceptre', 'Sceptres'], ['staff', 'Staves'],
-        ['focus', 'Foci'], ['quiver', 'Quivers'], ['buckler', 'Bucklers'], ['targe', 'Targes'], ['tower shield', 'Tower Shields'], ['crest shield', 'Crest Shields'], ['shield', 'Shields'],
-        ['spear', 'Spears'], ['talisman', 'Talismans'], ['trap', 'Traps'], ['claw', 'Claws'], ['dagger', 'Daggers'], ['kris', 'Daggers'], ['axe', 'One Hand Axes'],
-        ['greatsword', 'Two Hand Swords'], ['sword', 'One Hand Swords'], ['blade', 'One Hand Swords'], ['greathammer', 'Two Hand Maces'], ['maul', 'Two Hand Maces'], ['greatclub', 'Two Hand Maces'],
-        ['mace', 'One Hand Maces'], ['club', 'One Hand Maces'], ['hammer', 'One Hand Maces']];
-      const hit = map.find(([k]) => b.includes(k));
-      return hit && list.includes(hit[1]) ? hit[1] : null;
+    for (const it of Array.from(doc.getElementsByTagName('Item'))) items[it.getAttribute('id')] = readItem(it.textContent, game);
+    const itemsEl = doc.getElementsByTagName('Items')[0];
+    const activeId = (itemsEl && itemsEl.getAttribute('activeItemSet')) || null;
+    let sets = Array.from(doc.getElementsByTagName('ItemSet'));
+    const active = sets.find(s => s.getAttribute('id') === activeId) || sets[0];
+    if (active) sets = [active].concat(sets.filter(s => s !== active));
+    const slotsOf = el => {
+      const out = {};
+      for (const s of Array.from(el.getElementsByTagName('Slot'))) { const id = s.getAttribute('itemId'); if (id && id !== '0' && items[id]) out[s.getAttribute('name')] = items[id]; }
+      return out;
     };
-    const w1 = slots['Weapon 1'], w2 = slots['Weapon 2'];
-    const prof = defaults(game, classOf(game, cls) ? cls : '', asc);
-    if (!classOf(game, cls)) { prof.cls = ''; prof.asc = ''; }
-    const m = w1 && guessClass(w1.base, d.main), o = w2 && guessClass(w2.base, d.off);
-    if (m) prof.main = [m];
-    if (w2) prof.off = o ? [o] : (w2 && guessClass(w2.base, d.main) ? [] : prof.off);
-    if (w2 && !o) { const m2 = guessClass(w2.base, d.main); if (m2 && !prof.main.includes(m2)) prof.main.push(m2); }
-    const gear = ['Helmet', 'Body Armour', 'Gloves', 'Boots'].map(n => slots[n]).filter(Boolean);
-    const seen = new Set();
-    for (const g of gear) for (const k of Object.keys(g.def)) if (g.def[k]) seen.add(k);
-    if (seen.size) prof.defs = DEFS.map(x => x.id).filter(x => seen.has(x));
-    prof.hunt = [...new Set(Object.values(slots).filter(x => x.rarity === 'rare' && x.base).map(x => x.base))];
-    prof.uniques = [...new Set(Object.values(slots).filter(x => x.rarity === 'unique' && x.base).map(x => x.base))];
-    return { profile: clean(game, prof), read: { cls, asc, level, skills, slots: Object.entries(slots).map(([slot, x]) => ({ slot, base: x.base, rarity: x.rarity, name: x.name })) } };
+    const slotSets = sets.length ? sets.map(slotsOf) : [slotsOf(doc)];
+    const slots = slotSets[0];
+    // the weapons in hand; the swap set only when nothing is in hand
+    const weaponsIn = s => { const w = n => n.map(k => s[k]).filter(x => x && x.cls); return w(WEAPON_SLOTS.slice(0, 2)).length ? w(WEAPON_SLOTS.slice(0, 2)) : w(WEAPON_SLOTS.slice(2)); };
+    const weapons = weaponsIn(slots).length ? weaponsIn(slots) : slotSets.slice(1).map(weaponsIn).find(w => w.length) || [];
+
+    // skills, scored: a skill that works with fewer kinds of weapon says more
+    const skills = readSkills(doc, game, mainGroup);
+    const bound = skills.map(s => Object.assign({}, s, { classes: (s.classes || []).filter(c => d.main.includes(c)) })).filter(s => s.classes.length);
+    const score = {};
+    for (const s of bound) for (const c of s.classes) score[c] = (score[c] || 0) + s.weight / s.classes.length;
+    const top = Math.max(0, ...Object.values(score));
+    const fromSkills = d.main.filter(c => score[c] && score[c] >= top * 0.5);
+    const skillsFor = c => {
+      const seenName = new Set();
+      return bound.filter(s => s.classes.includes(c)).sort((a, b) => b.weight - a.weight)
+        .filter(s => !seenName.has(s.name) && seenName.add(s.name)).map(s => s.name + (s.main ? ' (main skill)' : ''));
+    };
+
+    const prof = blank(), why = {}, notes = [];
+    if (classOf(game, cls)) { prof.cls = cls; prof.asc = classOf(game, cls)[2].includes(asc) ? asc : ''; }
+
+    // main hand: equipped weapons the skills agree with, else the skills, else the weapons
+    const held = [...new Set(weapons.map(w => w.cls).filter(c => d.main.includes(c)))];
+    // a weapon counts as agreeing when the skills back it at least a quarter as much as their favourite
+    const agree = held.filter(c => !bound.length || (score[c] || 0) >= top * 0.25);
+    const heldTxt = c => weapons.filter(w => w.cls === c).map(w => 'equipped ' + w.base);
+    const reason = c => nice(c) + ': ' + [...new Set(skillsFor(c).slice(0, 3).concat(heldTxt(c).slice(0, 1)))].join(', ');
+    if (agree.length) {
+      prof.main = agree;
+    } else if (fromSkills.length && fromSkills.length <= 3) {
+      prof.main = fromSkills;
+      if (held.length) notes.push(`Your skills want ${listText(fromSkills.map(lower))}, but you have ${listText(held.map(lower))} equipped. I went with the skills.`);
+    } else if (held.length) {
+      prof.main = held;
+    } else if (fromSkills.length) {
+      notes.push(`Your skills work with ${fromSkills.length} kinds of weapon and none is equipped, so pick yours below.`);
+    }
+    if (prof.main.length) why.main = prof.main.map(reason).join('. ');
+    else if (!notes.length) notes.push('Couldn\'t tell your weapon from this build. Pick it below.');
+
+    // off hand: what is equipped; a quiver for a bow
+    const offHeld = [...new Set(weapons.map(w => w.cls).filter(c => d.off.includes(c)))];
+    if (offHeld.length) { prof.off = offHeld; why.off = offHeld.map(c => nice(c) + ': equipped ' + weapons.find(w => w.cls === c).base).join('. '); }
+    else if (prof.main.includes('Bows') && d.off.includes('Quivers')) { prof.off = ['Quivers']; why.off = 'Quivers: bows use them'; }
+
+    // armour: what most of your armour is, the body armour counting double. One odd piece
+    // (Hydrascale Boots on an energy shield build) doesn't make its defence yours.
+    const gearSlots = ARMOUR_SLOTS.filter(n => slots[n]), gear = gearSlots.map(n => slots[n]);
+    const weightOf = n => (n === 'Body Armour' ? 2 : 1);
+    const total = gearSlots.reduce((s, n) => s + (slots[n].defs.length ? weightOf(n) : 0), 0);
+    const tally = {};
+    for (const n of gearSlots) for (const x of slots[n].defs) tally[x] = (tally[x] || 0) + weightOf(n);
+    const seen = new Set(Object.keys(tally).filter(x => tally[x] * 2 >= total));
+    prof.defs = DEFS.map(x => x.id).filter(x => seen.has(x));
+    if (prof.defs.length) why.defs = DEFS.filter(x => seen.has(x.id)).map(x => x.name + ': ' + gear.filter(g => g.defs.includes(x.id)).map(g => g.base).slice(0, 3).join(', ')).join('. ');
+    else notes.push(gear.length ? 'Couldn\'t tell what armour your gear is. Pick it below.' : 'No armour in this build yet. Pick what you wear below.');
+
+    // uniques you wear or wield (not flasks or jewels)
+    prof.uniques = [...new Set(Object.entries(slots).filter(([n, x]) => !/Flask|Jewel|Socket/i.test(n) && x.rarity === 'unique' && x.base).map(([, x]) => x.base))];
+    const skillNames = [...new Set(skills.map(s => s.name))].slice(0, 6);
+    return { profile: clean(game, prof), read: { cls, asc, level, skills: skillNames, why, notes, slots: Object.entries(slots).map(([slot, x]) => ({ slot, base: x.base, rarity: x.rarity, name: x.name })) } };
   }
   // Decides what kind of PoB input this is. Returns { url } or { code }.
   function pobInput(s) {
@@ -337,6 +449,7 @@
     return { code: s.replace(/\s+/g, '') };
   }
 
-  exportTo({ DEFS, GAME, data, classOf, defaults, blank, clean, isSet, who, short, nice, tips, apply, remove, tipForItem, fromPoB, pobInput, tagOf });
+  exportTo({ DEFS, GAME, data, classOf, defaults, blank, clean, isSet, who, short, nice, tips, apply, remove, tipForItem, fromPoB, pobInput, tagOf, readItem });
 })(typeof module !== 'undefined' && module.exports ? (api => { module.exports = api; }) : (api => { window.Advisor = api; }),
-  typeof module !== 'undefined' && module.exports ? require('./filter') : window.FilterLib);
+  typeof module !== 'undefined' && module.exports ? require('./filter') : window.FilterLib,
+  typeof module !== 'undefined' && module.exports ? require('./pob-data') : window.PobData);

@@ -5,7 +5,9 @@
 <p align="center">A desktop app for Path of Exile 1 and Path of Exile 2 loot filters.<br>
 Keep several filters per game, change how every drop looks and sounds, and see the result before you load it in game.</p>
 
-<p align="center">Windows · Free and open source (MIT) · No account · No telemetry</p>
+<p align="center">Early development · Windows · Free and open source (MIT) · No account · No telemetry</p>
+
+> **⚠ Early development, vibe coded.** This app was built almost entirely with an AI coding assistant (Claude), directed and tested by a human player, but not reviewed line by line. It is under active development: expect bugs and changes, and don't treat it as stable until a 1.0 release. It edits your filter files, so keep it on files you can afford to break. The app keeps the last 20 versions of each filter in History, and you can go back to any of them.
 
 ---
 
@@ -70,7 +72,11 @@ There are no analytics, update checks, crash reports or ads, and there's no sign
 
 ## Build from source
 
-Requires Node.js 22 or newer.
+**On Windows, double-click `build-exe.cmd`.** It checks Git and Node.js and tells you the `winget` command if one is missing. Then it gets the latest code, installs dependencies, runs the tests and builds the exe. The exe and its SHA-256 land in `release\`. Run it again any time to update. `scripts\build-exe.ps1 -NoPull` builds what's on disk without updating, and `-SkipTests` skips the tests.
+
+Run on its own, outside the repository, the script first clones the code into `%USERPROFILE%\poe-filter-manager`.
+
+By hand (Node.js 20 or newer):
 
 ```
 npm install
@@ -80,6 +86,10 @@ npm run dist       # Windows installer and portable exe in dist/
 ```
 
 `NEVERSINK_DIR=<folder with p1.filter and p2.filter> npm test` adds checks against NeverSink's real filters. For every build tip, they check that it applies without errors and that removing it restores the original file byte for byte.
+
+## Contributing
+
+This is a personal project. Pull requests aren't accepted for now. Fork it freely under the MIT licence, and issues with bug reports are welcome.
 
 ## Limits
 

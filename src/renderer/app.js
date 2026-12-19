@@ -188,7 +188,7 @@ function rail() {
     ${window.Personal ? Personal.chip(g) : ''}
     ${f ? `<div class="editing"><span class="faint small">Editing</span><b title="${esc(f.name)}">${esc(f.name)}</b>${f.online ? '<span class="pill teal">Synced · read-only</span>' : active ? '<span class="small" style="color:var(--green)"><span class="dot"></span> Active in game</span>' : '<span class="faint small">Not the one in game</span>'}</div>` : ''}
     <nav class="nav">${NAV.map(([id, name, ic]) => `<button data-act="go" data-view="${id}" class="${S.view === id || (id === 'library' && S.view === 'new') ? 'on' : ''}"${id !== 'library' && !f ? ' disabled title="Open a filter first"' : ''}>${icon(ic, 17)}${name}</button>`).join('')}</nav>
-    <div class="railfoot">${f ? (dirty ? `<b>Not saved</b> · ${plural(S.undo.length, 'change')}<br>Ctrl+S saves. A backup is kept.` : `Saved ${ago(S.savedAt)} · backup kept`) + '<br>' : ''}After saving, press reload next to Item Filter in game.</div>
+    <div class="railfoot"><span class="pill acc" style="margin-bottom:8px" title="Vibe coded and under development. Not stable yet. History keeps your last 20 versions.">Early build</span><br>${f ? (dirty ? `<b>Not saved</b> · ${plural(S.undo.length, 'change')}<br>Ctrl+S saves. A backup is kept.` : `Saved ${ago(S.savedAt)} · backup kept`) + '<br>' : ''}After saving, press reload next to Item Filter in game.</div>
   </aside>`;
 }
 function saveButtons() {
@@ -274,7 +274,7 @@ api.onFolderChanged(async g => {
   render();
 });
 window.addEventListener('beforeunload', e => { if (S.file && S.text !== S.saved) { e.preventDefault(); e.returnValue = ''; } });
-setInterval(() => { if (S.file && S.text === S.saved && document.querySelector('.railfoot')) document.querySelector('.railfoot').innerHTML = `Saved ${ago(S.savedAt)} · backup kept<br>After saving, press reload next to Item Filter in game.`; }, 30000);
+setInterval(() => { if (S.file && S.text === S.saved && document.querySelector('.railfoot')) document.querySelector('.railfoot').innerHTML = `<span class="pill acc" style="margin-bottom:8px" title="Vibe coded and under development. Not stable yet. History keeps your last 20 versions.">Early build</span><br>Saved ${ago(S.savedAt)} · backup kept<br>After saving, press reload next to Item Filter in game.`; }, 30000);
 
 async function start() {
   S.settings = await run(() => api.settings()) || S.settings;
