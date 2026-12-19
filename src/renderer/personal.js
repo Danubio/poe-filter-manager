@@ -36,13 +36,19 @@ function draft() {
 function chips(list, on, act, label = x => x) {
   return `<div class="row wrap">${list.map(x => `<button class="chip${on.includes(x) ? ' on' : ''}" data-act="${act}" data-v="${esc(x)}">${esc(label(x))}</button>`).join('')}</div>`;
 }
+// What the import picked and why ("Bows: Gas Arrow (main skill), equipped Recurve Bow"), then what it couldn't tell.
+function pobWhy(read) {
+  const why = read.why || {}, rows = [['Main hand', why.main], ['Off hand', why.off], ['Armour', why.defs]].filter(r => r[1]);
+  return `${rows.map(([k, v]) => `<p class="small mute"><b>${esc(k)}</b> · ${esc(v)}</p>`).join('')}
+    ${(read.notes || []).map(n => `<p class="small" style="color:var(--teal)">${esc(n)}</p>`).join('')}`;
+}
 function panel() {
   if (!S.ui.panel) return '';
   const d = draft(), g = d.game, p = d.p, data = A.data(g);
   const cls = A.classOf(g, p.cls);
   const classes = data.classes.map(c => `<button class="pclass${p.cls === c[0] ? ' on' : ''}" data-act="pCls" data-v="${esc(c[0])}"><b>${esc(c[0])}</b><span class="faint small">${esc(c[1])}</span></button>`).join('');
   const read = d.read ? `<div class="pread"><b>Read from your build</b><p class="small mute">${esc([d.read.cls, d.read.asc].filter(Boolean).join(' · ') || 'Class unknown')}${d.read.level ? ', level ' + d.read.level : ''}${d.read.skills.length ? '. Skills: ' + esc(d.read.skills.slice(0, 4).join(', ')) : ''}.</p>
-    <p class="small mute">${d.read.slots.filter(s => /Weapon|Helmet|Body|Gloves|Boots/.test(s.slot)).map(s => esc(s.slot + ': ' + (s.base || s.name))).join(' · ')}</p><p class="small faint">Check the choices below and change anything that's off.</p></div>` : '';
+    ${pobWhy(d.read)}<p class="small faint">Check the choices below and change anything that's off.</p></div>` : '';
   return `<div class="pshade" data-act="pClose"></div><aside class="ppanel" role="dialog" aria-label="What you play">
     <div class="phead"><div class="grow"><h2>What you play</h2><p class="small mute">Path of Exile ${g}. Optional. It only gives tips in Tiers and Item check. Nothing changes in your filter until you click one.</p></div><button class="btn icon ghost" data-act="pClose" title="Close">${icon('x', 16)}</button></div>
     <div class="pbody" data-scroll="ppanel">
