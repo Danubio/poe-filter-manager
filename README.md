@@ -29,12 +29,9 @@ Keep several filters per game, change how every drop looks and sounds, and see t
 
 ## Install
 
-1. Download `PoE-Filter-Manager-<version>-portable.exe`. It's portable, so there's no installer and nothing to uninstall.
-2. Optionally, check the download against the SHA-256 published with it (`SHA256SUMS.txt`):
-   ```powershell
-   Get-FileHash .\PoE-Filter-Manager-0.3.0-portable.exe -Algorithm SHA256
-   ```
-3. Run it. The exe isn't code-signed yet, because a certificate costs money every year. Windows SmartScreen therefore asks once: choose **More info**, then **Run anyway**. If you'd rather not trust a prebuilt exe, [build it yourself](#build-from-source). It takes about two minutes.
+There's no download yet. A ready-made exe will be offered once the app is stable. Until then, [build it from source](#build-from-source): on Windows, double-click `build-exe.cmd`. It takes a few minutes and gives you a portable exe in `release\`, with no installer and nothing to uninstall.
+
+The exe you build isn't code-signed, so Windows SmartScreen asks once: choose **More info**, then **Run anyway**.
 
 After saving a filter, press the reload button next to **Item Filter** in the game's options.
 
