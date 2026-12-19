@@ -61,12 +61,27 @@
     out.main = d.main.filter(x => (out.main || []).includes(x));
     out.off = d.off.filter(x => (out.off || []).includes(x));
     out.defs = DEFS.map(x => x.id).filter(x => (out.defs || []).includes(x));
-    out.hunt = [...new Set((out.hunt || []).map(String).filter(Boolean))].sort();
+    // Older versions kept hunted bases as one text with a base per line: split it.
+    out.hunt = [...new Set([].concat(out.hunt || []).flatMap(x => String(x).split(/\r?\n|,/)).map(s => s.trim()).filter(Boolean))].sort();
     out.uniques = [...new Set((out.uniques || []).map(String).filter(Boolean))].sort();
     if (!classOf(game, out.cls)) { out.cls = ''; out.asc = ''; }
     return out;
   }
   function isSet(p) { return !!(p && (p.cls || p.main.length || p.off.length || p.defs.length)); }
+  // The groups still empty that tips need. Off hand is left out: none is right for two-hand weapons and dual wielding.
+  function missing(game, p) {
+    const c = classOf(game, p.cls), out = [];
+    if (!p.cls) out.push({ id: 'cls', name: 'Class' });
+    if (c && c[2].length && !p.asc) out.push({ id: 'asc', name: 'Ascendancy' });
+    if (!p.main.length) out.push({ id: 'main', name: 'Main hand' });
+    if (!p.defs.length) out.push({ id: 'defs', name: 'Armour you wear' });
+    return out;
+  }
+  // Every weapon and armour base the game has, A to Z, for the "bases you're hunting" picker.
+  function baseNames(game) {
+    const d = PobData && PobData[game];
+    return d ? [...new Set(Object.keys(d.weapons).concat(Object.keys(d.armour)))].sort() : [];
+  }
   function who(p) { return p && p.cls ? p.cls + (p.asc ? ' · ' + p.asc : '') : 'your build'; }
   function short(p) { return p && (p.asc || p.cls) || 'build'; }
 
@@ -449,7 +464,7 @@
     return { code: s.replace(/\s+/g, '') };
   }
 
-  exportTo({ DEFS, GAME, data, classOf, defaults, blank, clean, isSet, who, short, nice, tips, apply, remove, tipForItem, fromPoB, pobInput, tagOf, readItem });
+  exportTo({ DEFS, GAME, data, classOf, defaults, blank, clean, isSet, missing, baseNames, who, short, nice, tips, apply, remove, tipForItem, fromPoB, pobInput, tagOf, readItem });
 })(typeof module !== 'undefined' && module.exports ? (api => { module.exports = api; }) : (api => { window.Advisor = api; }),
   typeof module !== 'undefined' && module.exports ? require('./filter') : window.FilterLib,
   typeof module !== 'undefined' && module.exports ? require('./pob-data') : window.PobData);

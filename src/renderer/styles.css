@@ -336,3 +336,12 @@ select.input{padding-right:6px}
 .rbody .code{max-height:none}
 .rbody .editor textarea{min-height:420px}
 .rrow .sum small{display:block;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* What you play: groups the build didn't fill, and the summary at the top */
+.pwarn{border:1px solid rgba(242,181,107,.45);background:rgba(242,181,107,.08);border-radius:10px;padding:10px 12px;margin-bottom:14px;color:var(--ink)}
+.pwarn b{display:flex;align-items:center;gap:6px;color:var(--acc2)}
+.pwarn p{margin-top:4px;color:var(--ink2)}
+.plink{border:0;background:none;padding:0;color:var(--acc2);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.pgrp{margin-top:12px}.pgrp>.lbl{margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pgrp.pmiss{border-left:3px solid var(--acc);padding-left:10px;margin-left:-13px}
+.ppanel .vals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ppanel .vadd{width:200px}

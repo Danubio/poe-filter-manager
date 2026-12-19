@@ -42,28 +42,49 @@ function pobWhy(read) {
   return `${rows.map(([k, v]) => `<p class="small mute"><b>${esc(k)}</b> · ${esc(v)}</p>`).join('')}
     ${(read.notes || []).map(n => `<p class="small" style="color:var(--teal)">${esc(n)}</p>`).join('')}`;
 }
+// A group the tips need but nobody filled: amber edge and a note saying so.
+function group(id, label, body, miss, fromBuild) {
+  const m = miss.some(x => x.id === id);
+  const flag = m ? `<span class="pill acc">${fromBuild ? "Couldn't tell from your build. Pick one" : 'Pick one'}</span>` : '';
+  return `<div class="pgrp${m ? ' pmiss' : ''}" id="pg-${id}">${label || flag ? `<p class="lbl">${esc(label)}${flag}</p>` : ''}${body}</div>`;
+}
+function missBanner(miss, fromBuild) {
+  if (!miss.length) return '';
+  const names = miss.map(x => `<button class="plink" data-act="pJump" data-v="${x.id}">${esc(x.name)}</button>`).join(', ');
+  return `<div class="pwarn"><b>${icon('warn', 15)} ${fromBuild ? "Your build didn't tell us everything" : 'A few choices are still empty'}</b>
+    <p class="small">Still missing: ${names}. Please pick ${miss.length > 1 ? 'them' : 'it'} below. Without ${miss.length > 1 ? 'them' : 'it'}, the tips probably won't cover everything they could for your build.</p></div>`;
+}
+function huntPicker(g, p) {
+  const list = A.baseNames(g);
+  const chipsHtml = p.hunt.map(b => `<span class="vchip">${esc(b)}<button title="Remove" data-act="pHuntRm" data-v="${esc(b)}">×</button></span>`).join('');
+  return `<div class="vals" style="margin-top:8px">${chipsHtml}<input class="input vadd" id="pHuntBox" placeholder="+ add a base" list="baselist" data-enter="pHuntAdd"><button class="btn sm" data-act="pHuntAdd">Add</button></div>
+    <datalist id="baselist">${list.map(b => `<option value="${esc(b)}">`).join('')}</datalist>`;
+}
 function panel() {
   if (!S.ui.panel) return '';
   const d = draft(), g = d.game, p = d.p, data = A.data(g);
   const cls = A.classOf(g, p.cls);
+  const fromBuild = !!d.read, active = fromBuild || A.isSet(p);
+  const miss = active ? A.missing(g, p) : [];
+  const useText = fromBuild ? 'Filled in from your build. Change it to match.' : cls ? `Filled in with what a ${cls[0]} usually uses. Change it to match your build.` : 'Pick what your build uses.';
+  const offNote = !p.off.length && p.main.length ? '<p class="small faint" style="margin-top:6px">None picked. That\'s right for two-hand weapons and dual wielding.</p>' : '';
   const classes = data.classes.map(c => `<button class="pclass${p.cls === c[0] ? ' on' : ''}" data-act="pCls" data-v="${esc(c[0])}"><b>${esc(c[0])}</b><span class="faint small">${esc(c[1])}</span></button>`).join('');
   const read = d.read ? `<div class="pread"><b>Read from your build</b><p class="small mute">${esc([d.read.cls, d.read.asc].filter(Boolean).join(' · ') || 'Class unknown')}${d.read.level ? ', level ' + d.read.level : ''}${d.read.skills.length ? '. Skills: ' + esc(d.read.skills.slice(0, 4).join(', ')) : ''}.</p>
     ${pobWhy(d.read)}<p class="small faint">Check the choices below and change anything that's off.</p></div>` : '';
   return `<div class="pshade" data-act="pClose"></div><aside class="ppanel" role="dialog" aria-label="What you play">
     <div class="phead"><div class="grow"><h2>What you play</h2><p class="small mute">Path of Exile ${g}. Optional. It only gives tips in Tiers and Item check. Nothing changes in your filter until you click one.</p></div><button class="btn icon ghost" data-act="pClose" title="Close">${icon('x', 16)}</button></div>
-    <div class="pbody" data-scroll="ppanel">
+    <div class="pbody" data-scroll="ppanel">${missBanner(miss, fromBuild)}
       <section><h3>Paste your Path of Building</h3><p class="small faint">A pobb.in, poe.ninja or pastebin link, or the code itself.</p>
         <div class="row" style="margin-top:8px"><input class="input grow" id="pobBox" placeholder="https://pobb.in/…  or  eNrtW…" data-enter="pobRead"><button class="btn sm" data-act="pobRead">Read</button></div>${read}</section>
       <div class="por"><span>or pick</span></div>
-      <section><h3>Class</h3><div class="pclasses">${classes}</div>
-        ${cls ? `<p class="lbl" style="margin:12px 0 6px">Ascendancy</p>${chips(cls[2], [p.asc], 'pAsc')}` : ''}</section>
-      <section><h3>What you use</h3><p class="small faint">Filled in from the class. Change it to match your build. A to Z.</p>
-        <p class="lbl" style="margin:10px 0 6px">Main hand</p>${chips(data.main, p.main, 'pMain', A.nice)}
-        <p class="lbl" style="margin:12px 0 6px">Off hand</p>${chips(data.off, p.off, 'pOff', A.nice)}
-        <p class="lbl" style="margin:12px 0 6px">Armour you wear</p>${chips(A.DEFS.map(x => x.id), p.defs, 'pDef', id => A.DEFS.find(x => x.id === id).name)}
-        <p class="small faint" style="margin-top:6px">${esc(A.DEFS.filter(x => p.defs.includes(x.id)).map(x => x.look).join('. ') || 'Pick at least one so armour tips know what to keep.')}</p></section>
-      <section><h3>Bases you're hunting</h3><p class="small faint">Exact base names, one per line. Optional.</p>
-        <textarea class="input" style="width:100%;margin-top:8px;min-height:64px" data-on="pHunt" placeholder="Sacrificial Regalia">${esc(p.hunt.join('\n'))}</textarea>
+      <section><h3>Class</h3>${group('cls', '', `<div class="pclasses">${classes}</div>`, miss, fromBuild)}
+        ${cls ? group('asc', 'Ascendancy', chips(cls[2], [p.asc], 'pAsc'), miss, fromBuild) : ''}</section>
+      <section><h3>What you use</h3><p class="small faint">${esc(useText)} A to Z.</p>
+        ${group('main', 'Main hand', chips(data.main, p.main, 'pMain', A.nice), miss, fromBuild)}
+        ${group('off', 'Off hand', chips(data.off, p.off, 'pOff', A.nice) + offNote, miss, fromBuild)}
+        ${group('defs', 'Armour you wear', chips(A.DEFS.map(x => x.id), p.defs, 'pDef', id => A.DEFS.find(x => x.id === id).name) + `<p class="small faint" style="margin-top:6px">${esc(A.DEFS.filter(x => p.defs.includes(x.id)).map(x => x.look).join('. ') || 'Pick at least one so armour tips know what to keep.')}</p>`, miss, fromBuild)}</section>
+      <section><h3>Bases you're hunting</h3><p class="small faint">Optional. Type a base name and pick it from the list, then Enter or Add.</p>
+        ${huntPicker(g, p)}
         ${p.uniques.length ? `<p class="lbl" style="margin:12px 0 6px">Uniques in your build (bases)</p>${chips(p.uniques, p.uniques, 'pUni')}` : ''}</section>
     </div>
     <div class="pfoot"><button class="btn ghost sm" data-act="pNone">I'd rather not say</button><span class="grow"></span><button class="btn pri" data-act="pDone">Done</button></div>
@@ -93,12 +114,22 @@ Object.assign(ACT, {
     const xml = await busy('Reading your build…', () => api.pob(input.url || input.code)); if (!xml) return;
     try {
       const r = A.fromPoB(xml, d.game, s => new DOMParser().parseFromString(s, 'text/xml'));
-      d.p = r.profile; d.read = r.read; render(); toast('Build read. Check the choices, then Done.');
+      d.p = Object.assign(r.profile, { hunt: d.p.hunt }); d.read = r.read; // a build doesn't say what you hunt, so keep the list render(); toast('Build read. Check the choices, then Done.');
     } catch (e) { toast(e.message, true); }
   }
 });
-Object.assign(ON, {
-  pHunt: el => { const d = draft(); d.p.hunt = [...new Set(el.value.split(/\r?\n|,/).map(s => s.trim()).filter(Boolean))]; }
+Object.assign(ACT, {
+  pHuntAdd: () => {
+    const box = document.getElementById('pHuntBox'); const v = box && box.value.trim(); if (!v) return;
+    const d = draft(), known = A.baseNames(d.game);
+    const name = known.find(b => b.toLowerCase() === v.toLowerCase()) || v;
+    if (!d.p.hunt.includes(name)) d.p.hunt = d.p.hunt.concat(name).sort();
+    render();
+    if (!known.includes(name)) toast(`"${name}" isn't a weapon or armour base we know. Kept anyway; check the spelling.`);
+    setTimeout(() => { const b = document.getElementById('pHuntBox'); if (b) b.focus(); }, 0);
+  },
+  pHuntRm: el => { const d = draft(); d.p.hunt = d.p.hunt.filter(x => x !== el.dataset.v); render(); },
+  pJump: el => { const t = document.getElementById('pg-' + el.dataset.v); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.panel) { S.ui.panel = false; S.ui.pDraft = null; render(); } });
 
